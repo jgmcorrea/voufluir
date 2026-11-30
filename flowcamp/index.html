@@ -301,7 +301,7 @@ a.btn{text-decoration:none;display:inline-block}
     <div class="card">
       <div class="row" style="justify-content:space-between"><h3 style="margin:0">Programação do acampamento</h3><span class="hint" id="pgConta"></span></div>
       <div class="filtros" id="pgDias"></div>
-      <div class="row" style="margin:6px 0 4px"><button class="btn dark" id="pgNovo" type="button">+ Adicionar horário</button><button class="btn" id="pgPdf" type="button">📄 Gerar PDF</button></div>
+      <div class="row" style="margin:6px 0 4px"><button class="btn dark" id="pgNovo" type="button">+ Adicionar horário</button><button class="btn" id="pgPdf" type="button">📄 Gerar PDF</button><button class="btn" id="pgPdfVol" type="button">📄 PDF Voluntários</button></div>
       <div id="pgLista"></div>
       <p class="hint" style="margin:12px 0 0" id="pgDica"></p>
     </div>
@@ -404,7 +404,10 @@ a.btn{text-decoration:none;display:inline-block}
       <div><label class="lb" for="rfHora">Começa</label><input class="field" id="rfHora" type="time"></div>
       <div><label class="lb" for="rfFim">Termina <small>(opcional)</small></label><input class="field" id="rfFim" type="time"></div>
     </div>
-    <label class="lb" for="rfVagas">Vagas de voluntários</label><input class="field" id="rfVagas" type="number" min="0" inputmode="numeric" style="max-width:50%">
+    <div class="grid2">
+      <div id="rfChegBox"><label class="lb" for="rfCheg">Chegada dos voluntários</label><input class="field" id="rfCheg" type="time"></div>
+      <div><label class="lb" for="rfVagas">Vagas de voluntários</label><input class="field" id="rfVagas" type="number" min="0" inputmode="numeric"></div>
+    </div>
     <label class="lb" for="rfCard">Cardápio <small>(opcional)</small></label><input class="field" id="rfCard" maxlength="200" placeholder="Ex.: Cachorro-quente e suco" autocomplete="off">
     <div class="lb">Equipe nesta refeição <small>(cada um marca só a própria presença)</small></div>
     <div class="chips" id="rfEquipe"></div>
@@ -1052,7 +1055,7 @@ function pessoasDisp(){
 }
 function itensDoDia(dia){
   const prog = (D.programacao||[]).filter(x=>x.dia===dia).map(x=>({...x, ini:hhmm(x.inicio), tipo:'prog'}));
-  const refs = D.refeicoes.filter(r=>r.dia===dia).map(r=>({id:r.id, ini:horaRef(r.hora), fim:horaRef(r.hora_fim), atividade:TIPOS[r.tipo]||r.tipo, obs:r.cardapio?`Cardápio: ${r.cardapio}`:'', pessoas:[...(r.equipe||[]), ...escDe(r.id).map(v=>limpa(v.nome))], verdes:new Set((r.equipe||[]).map(n=>n.toLowerCase())), tipo:'ref', vagas:r.vagas}));
+  const refs = D.refeicoes.filter(r=>r.dia===dia).map(r=>({id:r.id, ini:horaRef(r.hora), fim:horaRef(r.hora_fim), cheg:horaRef(r.hora_chegada), atividade:TIPOS[r.tipo]||r.tipo, obs:r.cardapio?`Cardápio: ${r.cardapio}`:'', pessoas:[...(r.equipe||[]), ...escDe(r.id).map(v=>limpa(v.nome))], verdes:new Set((r.equipe||[]).map(n=>n.toLowerCase())), tipo:'ref', vagas:r.vagas}));
   return [...prog, ...refs].sort((a,b)=>(a.ini||'99').localeCompare(b.ini||'99') || (a.tipo==='ref')-(b.tipo==='ref'));
 }
 function renderProgramacao(){
@@ -1070,7 +1073,7 @@ function renderProgramacao(){
       || (x.tipo==='ref' ? (x.vagas ? '<span class="tag vazio">ninguém escalado ainda</span>' : '') : '<span class="tag vazio">ninguém definido</span>');
     return `<div class="pg ${x.tipo==='ref'&&!eu.admin?'pgref':''} ${x.tipo==='ref'?'ehref':''} ${x===atual?'agora':''}" ${x.tipo==='prog'?`data-pged="${x.id}"`:eu.admin?`data-pgrf="${x.id}"`:''}>
       <div class="h">${x.ini || '—'}${x.fim?`<small>até ${hhmm(x.fim)}</small>`:''}${x===atual?'<small style="color:var(--ok)">● agora</small>':''}</div>
-      <div class="t"><b>${x.tipo==='ref'?'🍽️ ':''}${esc(x.atividade)}</b>${x.local?`<div>📍 ${esc(x.local)}</div>`:''}${x.obs?(x.tipo==='prog'?`<ul class="tops">${topicos(x.obs).map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:`<div>📝 ${esc(x.obs)}</div>`):''}${x.tipo==='ref'&&!x.ini?`<div style="color:var(--accent)">${eu.admin?'⏰ Toque para colocar o horário':'Horário ainda não definido'}</div>`:''}
+      <div class="t"><b>${x.tipo==='ref'?'🍽️ ':''}${esc(x.atividade)}</b>${x.local?`<div>📍 ${esc(x.local)}</div>`:''}${x.cheg?`<div>🙋 Voluntários chegam às ${x.cheg}</div>`:''}${x.obs?(x.tipo==='prog'?`<ul class="tops">${topicos(x.obs).map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:`<div>📝 ${esc(x.obs)}</div>`):''}${x.tipo==='ref'&&!x.ini?`<div style="color:var(--accent)">${eu.admin?'⏰ Toque para colocar o horário':'Horário ainda não definido'}</div>`:''}
       ${ppl?`<div class="pp">${ppl}</div>`:''}${eu.nome && !ehSempre(eu.nome)?(()=>{ const vou = (x.pessoas||[]).some(n=>n.toLowerCase()===eu.nome.toLowerCase()) && verdes.has(eu.nome.toLowerCase());
         return `<button type="button" class="pres ${vou?'on':''}" data-pres="${x.tipo}|${x.id}" aria-pressed="${vou}">${vou?'✓ Vou estar':'✋ Vou estar'}</button>`; })():''}</div></div>`; }).join('')
     || '<p class="vazio">Nada neste dia ainda. Use “+ Adicionar horário”.</p>';
@@ -1083,6 +1086,7 @@ document.addEventListener('click', async e=>{ const b = e.target.closest('[data-
   try{ await sb('/rpc/fc_presenca', {method:'POST', body:JSON.stringify({p_tipo:tipo, p_id:id, p_vou:vou})}); save(K.cache, D); toast(vou?'✓ Presença marcada':'Presença retirada'); }
   catch(err){ alvo[campo] = antes; renderProgramacao(); toast('Não salvou: '+err.message,'var(--danger)'); }
 }, true);
+const TEM_CHEGADA = ['cafe','lanche','almoco','jantar'];
 let rfEdit = null, rfEq = new Set(), rfEsc = new Map();
 function desenharRf(){
   const r = refDe(rfEdit), eq = pessoasDisp().equipe, extras = [...rfEq].filter(n=>!eq.includes(n));
@@ -1095,14 +1099,17 @@ function desenharRf(){
 document.addEventListener('click', e=>{ const el = e.target.closest('[data-pgrf]'); if(!el || !eu.admin) return;
   const r = refDe(el.dataset.pgrf); if(!r) return; rfEdit = r.id;
   $('#rfTit').textContent = `🍽️ ${refNome(r)}`; $('#rfHora').value = horaRef(r.hora)||''; $('#rfFim').value = horaRef(r.hora_fim)||''; $('#rfVagas').value = r.vagas??0; $('#rfCard').value = r.cardapio||'';
+  $('#rfChegBox').hidden = !TEM_CHEGADA.includes(r.tipo); $('#rfCheg').value = horaRef(r.hora_chegada)||'';
   rfEq = new Set(r.equipe||[]); rfEsc = new Map(volsDe(r.id).map(v=>[v.id, !!v.escalado])); desenharRf();
   abrir('#rfModal'); setTimeout(()=>$('#rfHora').focus(), 60); });
 $('#rfFechar').onclick = ()=>fechar('#rfModal');
 $('#rfSalvar').onclick = async ()=>{ const ini = $('#rfHora').value, fim = $('#rfFim').value;
   if(fim && !ini){ toast('Coloque também o horário de início','var(--danger)'); $('#rfHora').focus(); return; }
   if(fim && fim <= ini){ toast('O fim precisa ser depois do início','var(--danger)'); $('#rfFim').focus(); return; }
+  const cheg = $('#rfChegBox').hidden ? null : ($('#rfCheg').value||null);
+  if(cheg && ini && cheg > ini){ toast('A chegada dos voluntários precisa ser antes de servir','var(--danger)'); $('#rfCheg').focus(); return; }
   const b = $('#rfSalvar'); b.disabled = true;
-  try{ await sb('/fc_refeicoes?id=eq.'+rfEdit, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify({hora:ini||null, hora_fim:fim||null, vagas:Math.max(0, parseInt($('#rfVagas').value,10)||0), cardapio:limpa($('#rfCard').value)||null, equipe:[...rfEq]})});
+  try{ await sb('/fc_refeicoes?id=eq.'+rfEdit, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify({hora:ini||null, hora_fim:fim||null, ...($('#rfChegBox').hidden ? {} : {hora_chegada:cheg}), vagas:Math.max(0, parseInt($('#rfVagas').value,10)||0), cardapio:limpa($('#rfCard').value)||null, equipe:[...rfEq]})});
     for(const v of volsDe(rfEdit)){ const novo = !!rfEsc.get(v.id); if(novo !== !!v.escalado) await sb('/fc_voluntarios?id=eq.'+v.id, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify({escalado:novo, ...(novo?{}:{avisado:false})})}); }
     await carregarTudo(); fechar('#rfModal'); renderProgramacao(); toast('Refeição salva'); }
   catch(e){ toast('Não salvou: '+e.message,'var(--danger)'); } finally{ b.disabled = false; } };
@@ -1198,6 +1205,43 @@ async function gerarPdfProgramacao(doc){
 }
 
 const NOMES_DIA = {'2026-12-04':'Sexta-feira, 4 de dezembro','2026-12-05':'Sábado, 5 de dezembro','2026-12-06':'Domingo, 6 de dezembro'};
+$('#pgPdfVol').onclick = async ()=>{ const b = $('#pgPdfVol'); b.disabled = true; const tx = b.textContent; b.textContent = 'Gerando…';
+  try{
+    await carregarJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const refs = D.refeicoes.filter(r=>TEM_CHEGADA.includes(r.tipo)).sort((a,b)=>a.dia.localeCompare(b.dia) || (horaRef(a.hora)||'99').localeCompare(horaRef(b.hora)||'99'));
+    const pdf = new window.jspdf.jsPDF({unit:'pt', format:'a4'});
+    const W = 595.28, H = 841.89, M = 36, verde = [44,80,22], lar = [232,102,31], cinza = [100,110,92];
+    const cols = [{t:'Refeição', w:130}, {t:'Chegada', w:62}, {t:'Servir', w:62}, {t:'Voluntários', w:W-2*M-254}];
+    let y = M, pag = 1, diaAtual = '';
+    const rodape = ()=>{ pdf.setFont('helvetica','normal'); pdf.setFontSize(8); pdf.setTextColor(...cinza); pdf.text(`Página ${pag}`, W-M, H-18, {align:'right'}); };
+    const cabTab = ()=>{ pdf.setFillColor(...verde); pdf.rect(M, y, W-2*M, 20, 'F'); pdf.setFont('helvetica','bold'); pdf.setFontSize(9.5); pdf.setTextColor(255,255,255);
+      let x = M; cols.forEach(c=>{ pdf.text(c.t, x+6, y+13.5); x += c.w; }); y += 20; };
+    pdf.setFont('helvetica','bold'); pdf.setFontSize(17); pdf.setTextColor(...verde); pdf.text('Flow Camp 2026 - Voluntários das refeições', M, y+14); y += 28;
+    pdf.setFont('helvetica','normal'); pdf.setFontSize(9.5); pdf.setTextColor(...cinza); pdf.text(`Chegada = horário em que os voluntários precisam estar na cozinha · gerado em ${new Date().toLocaleDateString('pt-BR')}`, M, y); y += 14;
+    refs.forEach((r, i)=>{
+      if(r.dia !== diaAtual){ diaAtual = r.dia; if(y + 70 > H - 30){ rodape(); pdf.addPage(); pag++; y = M; }
+        y += 10; pdf.setFont('helvetica','bold'); pdf.setFontSize(12); pdf.setTextColor(...lar); pdf.text(pdfTxt(NOMES_DIA[r.dia]||diaTxt(r.dia)), M, y+10); y += 16; cabTab(); }
+      const vols = escDe(r.id).map(v=>nomeBonito(limpa(v.nome))), semEsc = !vols.length;
+      pdf.setFont('helvetica','normal'); pdf.setFontSize(10);
+      const vl = pdf.splitTextToSize(pdfTxt(semEsc ? 'Ninguém escalado ainda' : vols.join(', ')), cols[3].w-12);
+      const h = Math.max(24, vl.length*12.5 + 10);
+      if(y + h > H - 30){ rodape(); pdf.addPage(); pag++; y = M; cabTab(); }
+      if(i%2){ pdf.setFillColor(246,247,242); pdf.rect(M, y, W-2*M, h, 'F'); }
+      let x = M;
+      pdf.setFont('helvetica','bold'); pdf.setTextColor(25,30,25); pdf.text(pdfTxt(TIPOS[r.tipo]||r.tipo), x+6, y+15); x += cols[0].w;
+      const cheg = horaRef(r.hora_chegada), serv = horaRef(r.hora);
+      pdf.setFont('helvetica','bold'); pdf.setTextColor(...(cheg ? lar : cinza)); pdf.text(cheg || '—', x+6, y+15); x += cols[1].w;
+      pdf.setFont('helvetica','normal'); pdf.setTextColor(...(serv ? [25,30,25] : cinza)); pdf.text(serv || '—', x+6, y+15); x += cols[2].w;
+      pdf.setTextColor(...(semEsc ? [192,57,43] : [25,30,25])); pdf.text(vl, x+6, y+15);
+      pdf.setDrawColor(223,225,214); pdf.setLineWidth(.5); pdf.line(M, y+h, W-M, y+h); y += h;
+    });
+    rodape();
+    const blob = pdf.output('blob'), nome = 'Flow Camp 2026 - Voluntarios.pdf', file = new File([blob], nome, {type:'application/pdf'});
+    if(navigator.canShare && navigator.canShare({files:[file]}) && /iphone|ipad|android/i.test(navigator.userAgent)){
+      try{ await navigator.share({files:[file], title:'Flow Camp 2026 - Voluntários'}); return; }catch(e){ if(e.name==='AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  }catch(e){ toast(e.message,'var(--danger)'); }
+  finally{ b.disabled = false; b.textContent = tx; } };
 $('#pgPdf').onclick = async ()=>{ const b = $('#pgPdf'); b.disabled = true; const t = b.textContent; b.textContent = 'Gerando…';
   try{
     const dias = DIAS_EVT.map(d=>({titulo:NOMES_DIA[d]||diaTxt(d), itens:itensDoDia(d).map(x=>{
