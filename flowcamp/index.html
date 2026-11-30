@@ -90,6 +90,15 @@ label.lb,.lb{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .grp.on{background:#25d366;border-color:#25d366;color:#fff}
 .grp.on::before{display:none}
 .grp.pg.on{background:#2563eb;border-color:#2563eb}
+.grp{display:inline-flex;align-items:center;gap:6px}
+.grp::before{margin-right:0;vertical-align:0}
+/* participantes no celular: botões numa linha embaixo dos dados, ocupando a largura */
+@media (max-width:640px){
+  .item.pa{flex-direction:column;gap:8px}
+  .item.pa .t{width:100%}
+  .item.pa .a{width:100%;justify-content:flex-start;flex-wrap:nowrap}
+  .item.pa .a > *{flex:1;justify-content:center}
+}
 .pg{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
 .pg:first-child{border-top:0}
 .pg .h{flex:none;width:76px;font-weight:800;font-size:15px;color:var(--brand2);line-height:1.25}
@@ -703,7 +712,7 @@ function renderParticipantes(){
   $('#paConta').textContent = `${l.length} de ${P.length}`;
   $('#paLista').innerHTML = l.map(p=>{ const i = idadeNoEvento(p.nascimento), at = atencaoDe(p), fs = fonesDe(p.telefones);
     const nasc = p.nascimento ? p.nascimento.split('-').reverse().join('/') : '';
-    return `<div class="item"><div class="t"><b>${esc(nomeBonito(p.nome))}</b> ${i!=null?`<span class="tag">${i} anos</span>`:''}${p.corrigido?' <span class="tag">corrigido</span>':''} ${p.alergias?`<span class="tag alerg">⚠️ ${esc(p.alergias)}</span>`:''}
+    return `<div class="item pa"><div class="t"><b>${esc(nomeBonito(p.nome))}</b> ${i!=null?`<span class="tag">${i} anos</span>`:''}${p.corrigido?' <span class="tag">corrigido</span>':''} ${p.alergias?`<span class="tag alerg">⚠️ ${esc(p.alergias)}</span>`:''}
       <div>${nasc?`Nascimento: ${nasc} · `:''}Responsável: ${esc(p.responsavel||'—')}</div>
       <div>${fs.length ? fs.map(f=>{ const w = waFone(f); return w ? `<a href="${w}" target="_blank" rel="noopener">📱 ${esc(f.txt)}</a>` : `<span title="${f.semDDD?'sem DDD':'confira o número'}">${esc(f.txt)} <small>(${f.semDDD?'sem DDD':'confira'})</small></span>`; }).join(' · ') : `<span style="color:var(--danger)">Telefone: “${esc(p.telefones||'—')}”</span>`}</div>
       ${p.obs?`<div>📝 ${esc(p.obs)}</div>`:''}${p.observacao_equipe?`<div>🗒️ ${esc(p.observacao_equipe)}</div>`:''}${at.length?`<div style="color:#8a5a00">⚠️ ${esc(at.join(' · '))}</div>`:''}</div>
