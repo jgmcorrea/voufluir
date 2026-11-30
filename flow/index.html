@@ -186,6 +186,10 @@ label.lb{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .pular .ir.m-hospitalidade{border-left-color:#e98a5a}.pular .ir.m-louvor{border-left-color:#7a55c7}.pular .ir.m-som{border-left-color:#2a9d8f}.pular .ir.m-transmissao{border-left-color:#3a7bd5}.pular .ir.m-programa{border-left-color:var(--brand)}
 .pular .ir.meu{background:var(--brand);color:#fff;border-color:var(--brand)}
 .voz{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);margin-top:8px}
+.cvtog{background:#fff4e0;border:1.5px solid #f3c77a;border-radius:12px;padding:10px 12px;margin:0 0 10px;flex-wrap:wrap}
+.cvrow{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;align-items:center;margin:6px 0}
+.cvrow .voz{grid-column:2}
+@media (max-width:520px){.cvrow{grid-template-columns:1fr}.cvrow .voz{grid-column:1}}
 .voz input{width:18px;height:18px}
 .chipsel small{font-weight:500;opacity:.7}
 .chipsel small.habs{font-size:12px}
@@ -834,7 +838,11 @@ function secMinisterio(mid){
   const membros = membrosDe(mid);
   let corpo = '';
   if(pode){
-    if(r._padrao && !reg) corpo += `<div class="padrao">🎸 Já veio preenchido com a banda da semana ${r._padrao}${r._padrao===4 && deISO(dataAberta).getDate()>28?' (5º domingo)':''}. Confira, troque o que precisar e salve.</div>`;
+    if(mid==='louvor'){ const cv = r.convidados||{};
+      corpo += `<label class="voz cvtog"><input type="checkbox" data-cvon ${cv.ativo?'checked':''}> <b>Louvor feito por convidados neste culto</b> <span class="hint">(quem não é do ministério, ex.: adolescentes do Flow Camp)</span></label>`;
+      if(cv.ativo) return `<div class="card msec m-${mid}" data-sec="${mid}"><div class="mhead"><h3 style="margin:0">${esc(m.nome)}</h3><span class="tag">convidados</span></div>${porQuem(reg)}<div style="margin-top:8px">${corpo}${louvorConvidados(r, m)}</div></div>`;
+    }
+    if(r._padrao && !reg && !(r.convidados||{}).ativo) corpo += `<div class="padrao">🎸 Já veio preenchido com a banda da semana ${r._padrao}${r._padrao===4 && deISO(dataAberta).getDate()>28?' (5º domingo)':''}. Confira, troque o que precisar e salve.</div>`;
     if(mid==='louvor'){
       corpo += `<div class="func"><div class="fh"><b>Responsável do dia</b></div>
         <div class="chips">${membros.map(p=>`<button type="button" class="chipsel ${r.responsavel===p.nome?'on':''}" data-resp="${esc(p.nome)}">${esc(p.nome)}</button>`).join('') || '<span class="hint">Cadastre as pessoas do louvor na aba Ministérios.</span>'}</div>
@@ -873,10 +881,34 @@ function secMinisterio(mid){
   }
   return `<div class="card msec m-${mid}" data-sec="${mid}"><div class="mhead"><h3 style="margin:0">${esc(m.nome)}</h3>${pode?'':'<span class="tag">só leitura</span>'}</div>${porQuem(reg)}<div style="margin-top:8px">${corpo}</div></div>`;
 }
+// louvor conduzido por convidados: nomes digitados em cada função, sem a lista do ministério
+const nomesDe = t => String(t||'').split(/\s*[\/,;]\s*|\s+e\s+/).map(limpa).filter(Boolean);
+function louvorConvidados(r, m){
+  const cv = r.convidados||{};
+  let h = `<div class="func"><div class="fh"><b>Quem vai conduzir</b></div><input class="field" data-cvgrupo value="${esc(cv.grupo||'')}" placeholder="Ex.: Teens do Flow Camp"></div>`;
+  h += `<div class="func"><div class="fh"><b>Responsável do dia</b></div><input class="field" data-cvresp value="${esc(r.responsavel||'')}" placeholder="Nome de quem responde pelo louvor"></div>`;
+  const ch = (m.funcoes||[]).map(fn=>r.funcoes[fn.id]?.chegada).find(Boolean) ?? '';
+  h += `<div class="func"><div class="fh"><b>Horário de chegada</b><label class="chega">todos chegam às <input data-chegmin value="${esc(ch)}" placeholder="—"></label></div></div>`;
+  h += `<p class="hint" style="margin:4px 0 6px">Escreva quem fica em cada função. Mais de uma pessoa: separe com “/”. Deixe em branco o que não vai ter — no Flow só aparecem as linhas preenchidas.</p>`;
+  h += (m.funcoes||[]).map(fn=>{ const f = r.funcoes[fn.id] || {pessoas:[]};
+    return `<div class="cvrow"><label for="cvf_${fn.id}">${esc(fn.nome)}</label><input class="field" id="cvf_${fn.id}" data-cvf="${fn.id}" value="${esc((f.pessoas||[]).join(' / '))}" placeholder="—">
+      ${fn.voz_opcional ? `<label class="voz" style="margin:2px 0 0"><input type="checkbox" data-voz="${fn.id}" ${f.voz?'checked':''}> também canta</label>` : ''}</div>`; }).join('');
+  h += `<div class="func"><div class="fh"><b>Músicas</b><span class="hint">com o tom</span></div>
+    ${(r.musicas||[]).map((mu,i)=>`<div class="mus">
+      <select data-mmom="${i}" aria-label="Momento">${MOMENTOS.filter(([k])=>k!=='ceia'||tipoDe(dataAberta)==='ceia'||mu.momento==='ceia').map(([k,t])=>`<option value="${k}" ${mu.momento===k?'selected':''}>${t}</option>`).join('')}</select>
+      <input data-mtit="${i}" value="${esc(mu.titulo)}" placeholder="Nome da música" aria-label="Nome da música">
+      <input data-mtom="${i}" value="${esc(mu.tom)}" placeholder="Tom" aria-label="Tom">
+      <button type="button" class="link red" data-mdel="${i}" aria-label="Tirar música">✕</button></div>`).join('')}
+    <div class="row" style="margin-top:8px"><button type="button" class="btn" data-madd>+ Música</button></div></div>`;
+  h += `<label class="lb" for="obs_louvor">Observação para a pastora (opcional)</label><textarea class="field" id="obs_louvor" data-obs="louvor">${esc(r.obs||'')}</textarea>
+    <button type="button" class="go" data-salvar="louvor">Salvar ${esc(m.nome)}</button>`;
+  return h;
+}
 function leituraMin(mid, r){
   const m = D.ministerios.find(x=>x.id===mid);
   const linhas = (m.funcoes||[]).map(fn=>{ const f = r.funcoes[fn.id]||{pessoas:[]}; return `<tr><td><b>${esc(rotuloFn(fn, f))}</b></td><td>${f.pessoas.length?esc(f.pessoas.join(' / ')):'<span class="vazio">—</span>'}</td><td class="r">${esc(f.chegada||'')}</td></tr>`; }).join('');
   let h = '';
+  if(mid==='louvor' && r.convidados?.ativo) h += `<p class="leit" style="margin:0 0 6px"><b>Louvor por convidados:</b> ${esc(r.convidados.grupo||'—')}</p>`;
   if(mid==='louvor') h += `<p class="leit" style="margin:0 0 6px"><b>Responsável do dia:</b> ${r.responsavel?esc(r.responsavel):'<span class="vazio">—</span>'}</p>`;
   h += `<table class="leitab">${linhas}</table>`;
   if(mid==='louvor' && (r.musicas||[]).length) h += `<div class="leit" style="margin-top:8px"><b>Músicas</b>${MOMENTOS.map(([k,t])=>{ const ms = r.musicas.filter(x=>x.momento===k); return ms.length?`<div class="hint" style="margin-top:4px">${t}</div>${ms.map(x=>`<div>• ${esc(x.titulo)}${x.tom?` (${esc(x.tom)})`:''}</div>`).join('')}`:''; }).join('')}</div>`;
@@ -952,6 +984,16 @@ function ligarCulto(){
     const n = limpa(await perguntar('Outra pessoa', 'Digite o nome de quem vai cantar (pode ser alguém de fora do ministério).', {sim:'Incluir', input:{ph:'Nome'}})); if(!n) return;
     vozToggle(rasc[mid], mid, n); marcarSujo(); redesenhar(mid); });
   box.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>$(`[data-sec="${b.dataset.ir}"]`)?.scrollIntoView({behavior:'smooth', block:'start'}));
+  const cvon = box.querySelector('[data-cvon]'); if(cvon) cvon.onchange = async ()=>{ lerSecao('louvor'); const r = rasc.louvor;
+    if(cvon.checked){
+      const tem = Object.values(r.funcoes||{}).some(f=>(f.pessoas||[]).length);
+      if(tem && !(await perguntar('Louvor por convidados?', 'As pessoas do ministério que já estão marcadas neste culto saem, e você escreve os nomes dos convidados em cada função.', {sim:'Sim, usar convidados'}))){ cvon.checked = false; return; }
+      Object.values(r.funcoes||{}).forEach(f=>{ f.pessoas = []; f.voz = false; }); r.responsavel = ''; delete r._padrao; r.convidados = {ativo:true, grupo:r.convidados?.grupo||''};
+    } else {
+      if(!(await perguntar('Voltar para o ministério?', 'Os nomes dos convidados deste culto serão apagados.', {sim:'Voltar', perigo:true}))){ cvon.checked = true; return; }
+      Object.values(r.funcoes||{}).forEach(f=>{ f.pessoas = []; f.voz = false; }); r.responsavel = ''; r.convidados = {ativo:false};
+    }
+    marcarSujo(); redesenhar('louvor'); };
   box.querySelectorAll('[data-outro]').forEach(b=>b.onclick=async ()=>{ const mid = b.closest('[data-sec]').dataset.sec; lerSecao(mid);
     const n = limpa(await perguntar('Outra pessoa', 'Digite o nome de quem vai estar nessa função (pode ser alguém de fora do ministério).', {sim:'Incluir', input:{ph:'Nome'}})); if(!n) return;
     const f = rasc[mid].funcoes[b.dataset.outro]; if(!f.pessoas.includes(n)) f.pessoas.push(n); marcarSujo(); redesenhar(mid); });
@@ -993,6 +1035,11 @@ function lerSecao(mid){
   el.querySelectorAll('[data-mtom]').forEach(i=>{ r.musicas[+i.dataset.mtom].tom = limpa(i.value); });
   el.querySelectorAll('[data-mmom]').forEach(i=>{ r.musicas[+i.dataset.mmom].momento = i.value; });
   const o = el.querySelector('[data-obs]'); if(o) r.obs = o.value.trim();
+  if(mid==='louvor' && r.convidados?.ativo){
+    const g = el.querySelector('[data-cvgrupo]'); if(g) r.convidados.grupo = limpa(g.value);
+    const rs = el.querySelector('[data-cvresp]'); if(rs) r.responsavel = limpa(rs.value);
+    el.querySelectorAll('[data-cvf]').forEach(i=>{ (r.funcoes[i.dataset.cvf] ||= {pessoas:[], chegada:''}).pessoas = nomesDe(i.value); });
+  }
 }
 function lerPrograma(){
   const el = $('[data-sec="programa"]'); if(!el) return; const p = rasc.programa;
@@ -1068,6 +1115,7 @@ function folhaHtml(data){
   const tab = `<table class="tab"><tr><th></th><th>Responsável</th><th>Hora para chegar</th></tr>
     ${(D.ministerios.find(m=>m.id==='som')?.funcoes||[]).map(f=>linha('som', f.nome, nomes(S,f.id), S.funcoes?.[f.id]?.chegada)).join('')}
     <tr class="gap"><td colspan="3"></td></tr>
+    ${L.convidados?.ativo && L.convidados.grupo ? linha('lv', 'Louvor', L.convidados.grupo, '') : ''}
     ${fnsLouvor.filter(f=>nomes(L,f.id)).map(f=>linha('lv', rotuloFn(f, L.funcoes?.[f.id]), nomes(L,f.id), L.funcoes?.[f.id]?.chegada)).join('')}
     <tr class="gap"><td colspan="3"></td></tr>
     ${(D.ministerios.find(m=>m.id==='transmissao')?.funcoes||[]).map(f=>linha('tr', f.nome, nomes(T,f.id), T.funcoes?.[f.id]?.chegada)).join('')}</table>`;
