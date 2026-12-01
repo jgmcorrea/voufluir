@@ -121,6 +121,15 @@ textarea.field{resize:vertical;font:inherit;line-height:1.4}
 .pres{margin-top:8px;padding:7px 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-size:13px;font-weight:700;color:var(--muted)}
 .pres.on{background:#e1f3e7;border-color:#3d8b2a;color:#1f6e43}
 .chipsel.trava{opacity:.55;cursor:not-allowed}
+.rc{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:#fff}
+.rc .rh{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.rc .rh b{font-size:15.5px}
+.rc .meta{font-size:12.5px;color:var(--muted);margin-top:2px}
+.rc .tx{white-space:pre-wrap;font-size:14px;line-height:1.45;margin-top:8px;background:#f7f8f3;border-radius:10px;padding:10px;max-height:160px;overflow:hidden;position:relative}
+.rc .tx.aberto{max-height:none}
+.rc .tx:not(.aberto)::after{content:'';position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(transparent,#f7f8f3)}
+.rc .ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.rc .ac a{text-decoration:none}
 .pp .tag.eq{background:#e1f3e7;color:#1f6e43}
 .pp .tag.vol{background:#fff1d6;color:#8a5a00}
 .pp .tag.vazio{background:#fde8ea;color:var(--danger)}
@@ -197,6 +206,7 @@ a.btn{text-decoration:none;display:inline-block}
     <button data-v="lista" type="button">O que precisamos</button>
     <button data-v="checklist" type="button">Checklist</button>
     <button data-v="programacao" type="button">Programação</button>
+    <button data-v="recados" type="button">Recados</button>
     <button data-v="acessos" type="button" id="navAcessos" hidden>Acessos</button>
   </nav>
 </header>
@@ -219,7 +229,7 @@ a.btn{text-decoration:none;display:inline-block}
     <div id="paAvisos"></div>
     <div class="card">
       <div class="row" style="justify-content:space-between"><h3 style="margin:0">Participantes</h3><span class="hint" id="paConta"></span></div>
-      <div class="row" style="margin-top:10px"><button class="btn" id="paPdf" type="button">📄 Gerar PDF (lista de chegada)</button><a class="btn" style="text-decoration:none;display:inline-block" href="docs/termo-autorizacao-flowcamp-2026.pdf" target="_blank" rel="noopener" download="Termo de autorizacao - Flow Camp 2026.pdf">📝 Termo de autorização (modelo)</a><a class="btn" style="text-decoration:none;display:inline-block" href="docs/recado-pais-flowcamp-2026.pdf" target="_blank" rel="noopener" download="Recado aos pais - Flow Camp 2026.pdf">📣 Recado aos pais (modelo)</a><a class="btn" style="text-decoration:none;display:inline-block" href="https://docs.google.com/forms/d/e/1FAIpQLSdVfw3inuL_DrJm5HDkJYOzrfUJIWfCoqA3mQoSloA9bmM1Sg/viewform?usp=header" target="_blank" rel="noopener">📋 Formulário de inscrição</a></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="paPdf" type="button">📄 Gerar PDF (lista de chegada)</button><a class="btn" style="text-decoration:none;display:inline-block" href="https://docs.google.com/forms/d/e/1FAIpQLSdVfw3inuL_DrJm5HDkJYOzrfUJIWfCoqA3mQoSloA9bmM1Sg/viewform?usp=header" target="_blank" rel="noopener">📋 Formulário de inscrição</a></div>
       <input class="field" id="paBusca" type="search" placeholder="Buscar participante ou responsável…" style="margin-top:10px" autocomplete="off">
       <div class="filtros" id="paFiltros">
         <button type="button" class="chipsel on" data-pf="todos">Todos</button>
@@ -304,6 +314,16 @@ a.btn{text-decoration:none;display:inline-block}
       <div class="row" style="margin:6px 0 4px"><button class="btn dark" id="pgNovo" type="button">+ Adicionar horário</button><button class="btn" id="pgPdf" type="button">📄 Gerar PDF</button><button class="btn" id="pgPdfVol" type="button">📄 PDF Voluntários</button></div>
       <div id="pgLista"></div>
       <p class="hint" style="margin:12px 0 0" id="pgDica"></p>
+    </div>
+  </section>
+
+  <!-- RECADOS -->
+  <section class="view" id="v-recados">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Recados enviados</h3><span class="hint" id="rcConta"></span></div>
+      <p class="hint" style="margin:4px 0 8px">Mensagens que mandamos nos grupos, guardadas para usar de modelo no próximo ano.</p>
+      <button class="btn dark" id="rcNovo" type="button" style="margin-bottom:6px">+ Guardar recado</button>
+      <div id="rcLista"></div>
     </div>
   </section>
 
@@ -442,6 +462,27 @@ Oração de abertura com a Pra. Ana"></textarea>
     </div>
   </div>
 </div>
+<div class="modal" id="rcModal">
+  <div class="sheet">
+    <h3 id="rcTit">Guardar recado</h3>
+    <label class="lb" for="rcTitulo">Título</label><input class="field" id="rcTitulo" maxlength="150" placeholder="Ex.: O que levar" autocomplete="off">
+    <div class="grid2">
+      <div><label class="lb" for="rcGrupo">Enviado para</label><input class="field" id="rcGrupo" maxlength="80" placeholder="Ex.: Grupo dos pais" list="dlGrupos" autocomplete="off"></div>
+      <div><label class="lb" for="rcData">Data do envio</label><input class="field" id="rcData" type="date"></div>
+    </div>
+    <label class="lb" for="rcTexto">Texto da mensagem <small>(cole como foi enviado)</small></label><textarea class="field" id="rcTexto" rows="10"></textarea>
+    <div class="grid2">
+      <div><label class="lb" for="rcAnexoNome">Anexo <small>(opcional)</small></label><input class="field" id="rcAnexoNome" maxlength="80" placeholder="Ex.: Termo de autorização" autocomplete="off"></div>
+      <div><label class="lb" for="rcAnexoUrl">Link do anexo</label><input class="field" id="rcAnexoUrl" maxlength="500" placeholder="https://…" autocomplete="off"></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn dark" id="rcSalvar" type="button">Salvar</button>
+      <button class="btn" id="rcFechar" type="button">Fechar</button>
+      <button class="link red" id="rcExcluir" type="button" style="margin-left:auto" hidden>Excluir</button>
+    </div>
+  </div>
+</div>
+<datalist id="dlGrupos"><option value="Grupo dos pais"><option value="Grupo dos voluntários"><option value="Grupo da equipe"></datalist>
 <div class="modal" id="tkModal">
   <div class="sheet">
     <h3>Editar tarefa</h3>
@@ -615,12 +656,12 @@ $('#loginForm').onsubmit = async e=>{
 };
 
 /* ---------- dados ---------- */
-let D = load(K.cache, {refeicoes:[], itens:[], doacoes:[], voluntarios:[], participantes:[], tarefas:[], programacao:[]});
+let D = load(K.cache, {refeicoes:[], itens:[], doacoes:[], voluntarios:[], participantes:[], tarefas:[], programacao:[], recados:[]});
 async function carregarTudo(){
-  const [refeicoes, itens, doacoes, voluntarios, participantes, tarefas, equipe, programacao] = await Promise.all([
+  const [refeicoes, itens, doacoes, voluntarios, participantes, tarefas, equipe, programacao, recados] = await Promise.all([
     sb('/fc_refeicoes?select=*&order=ordem'), sb('/fc_itens?select=*&order=ordem,criado_em'),
-    sb('/fc_doacoes?select=*&order=criado_em.desc'), sb('/fc_voluntarios?select=*&order=criado_em'), sb('/fc_participantes?select=*&order=nome'), sb('/fc_tarefas?select=*&order=criado_em').catch(()=>[]), sb('/rpc/fc_equipe', {method:'POST', body:'{}'}).catch(()=>D.equipe||[]), sb('/fc_programacao?select=*&order=dia,inicio').catch(()=>D.programacao||[])]);
-  D = {refeicoes, itens, doacoes, voluntarios, participantes, tarefas, equipe, programacao}; save(K.cache, D);
+    sb('/fc_doacoes?select=*&order=criado_em.desc'), sb('/fc_voluntarios?select=*&order=criado_em'), sb('/fc_participantes?select=*&order=nome'), sb('/fc_tarefas?select=*&order=criado_em').catch(()=>[]), sb('/rpc/fc_equipe', {method:'POST', body:'{}'}).catch(()=>D.equipe||[]), sb('/fc_programacao?select=*&order=dia,inicio').catch(()=>D.programacao||[]), sb('/fc_recados?select=*&order=enviado_em.desc.nullslast,criado_em.desc').catch(()=>D.recados||[])]);
+  D = {refeicoes, itens, doacoes, voluntarios, participantes, tarefas, equipe, programacao, recados}; save(K.cache, D);
 }
 const refNome = r => r ? `${TIPOS[r.tipo]} · ${diaTxt(r.dia)}` : '';
 const refCurto = r => `${TIPOS[r.tipo]} ${DIAS[deISO(r.dia).getDay()].slice(0,3).toLowerCase()}`;
@@ -646,7 +687,7 @@ function irPara(v){
 }
 $$('nav button').forEach(b=>b.onclick=()=>irPara(b.dataset.v));
 function render(){
-  ({painel:renderPainel, participantes:renderParticipantes, doacoes:renderDoacoes, voluntarios:renderVoluntarios, lista:renderLista, checklist:renderChecklist, programacao:renderProgramacao, acessos:renderAcessos}[vista]||renderPainel)();
+  ({painel:renderPainel, participantes:renderParticipantes, doacoes:renderDoacoes, voluntarios:renderVoluntarios, lista:renderLista, checklist:renderChecklist, programacao:renderProgramacao, recados:renderRecados, acessos:renderAcessos}[vista]||renderPainel)();
   $('#dlNomes').innerHTML = [...new Set([...D.doacoes.map(d=>d.doador), ...D.voluntarios.map(v=>v.nome)])].sort().map(n=>`<option value="${esc(n)}">`).join('');
 }
 
@@ -1290,6 +1331,46 @@ $('#paPdf').onclick = async ()=>{ const b = $('#paPdf'); b.disabled = true; cons
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
   }catch(e){ toast(e.message,'var(--danger)'); }
   finally{ b.disabled = false; b.textContent = tx; } };
+
+/* ---------- recados enviados nos grupos ---------- */
+const zap = t => esc(t).replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/(^|\s)_([^_\n]+)_(?=\s|$)/g,'$1<i>$2</i>').replace(/~([^~\n]+)~/g,'<s>$1</s>');
+let rcEdit = null, rcAbertos = new Set();
+function renderRecados(){
+  const R = D.recados||[];
+  $('#rcConta').textContent = R.length ? `${R.length} recado${R.length===1?'':'s'}` : '';
+  $('#rcLista').innerHTML = R.map(r=>`<div class="rc"><div class="rh"><div><b>${esc(r.titulo)}</b>
+      <div class="meta">${[r.grupo, r.enviado_em ? 'enviado em '+dataBR(r.enviado_em) : ''].filter(Boolean).map(esc).join(' · ')}</div></div>
+      <button class="btn sm" data-rced="${r.id}" type="button">Editar</button></div>
+    ${r.texto ? `<div class="tx ${rcAbertos.has(r.id)?'aberto':''}" data-rctx="${r.id}">${zap(r.texto)}</div>` : ''}
+    <div class="ac">${r.texto ? `<button class="btn sm" data-rcver="${r.id}" type="button">${rcAbertos.has(r.id)?'Mostrar menos':'Ver tudo'}</button><button class="btn sm" data-rccop="${r.id}" type="button">📋 Copiar texto</button>` : ''}
+      ${r.anexo_url ? `<a class="btn sm" href="${esc(r.anexo_url)}" target="_blank" rel="noopener">📎 ${esc(r.anexo_nome||'Anexo')}</a>` : ''}</div></div>`).join('')
+    || '<p class="vazio">Nenhum recado guardado ainda.</p>';
+}
+const dataBR = d => { if(!d) return ''; const [a,m,dd] = String(d).slice(0,10).split('-'); return `${dd}/${m}/${a}`; };
+document.addEventListener('click', async e=>{
+  const v = e.target.closest('[data-rcver]'); if(v){ const id = v.dataset.rcver; rcAbertos.has(id) ? rcAbertos.delete(id) : rcAbertos.add(id); renderRecados(); return; }
+  const c = e.target.closest('[data-rccop]'); if(c){ const r = (D.recados||[]).find(x=>x.id===c.dataset.rccop); if(!r) return;
+    try{ await navigator.clipboard.writeText(r.texto); toast('Texto copiado — é só colar no WhatsApp'); }catch(err){ toast('Não consegui copiar. Toque em “Ver tudo” e copie à mão.','var(--danger)'); } return; }
+  const ed = e.target.closest('[data-rced]'); if(ed) abrirRecado(ed.dataset.rced);
+});
+function abrirRecado(id){ const r = id ? (D.recados||[]).find(x=>x.id===id) : null; rcEdit = r ? r.id : null;
+  $('#rcTit').textContent = r ? 'Editar recado' : 'Guardar recado';
+  $('#rcTitulo').value = r?.titulo||''; $('#rcGrupo').value = r?.grupo||''; $('#rcData').value = r?.enviado_em || new Date().toISOString().slice(0,10);
+  $('#rcTexto').value = r?.texto||''; $('#rcAnexoNome').value = r?.anexo_nome||''; $('#rcAnexoUrl').value = r?.anexo_url||'';
+  $('#rcExcluir').hidden = !r; abrir('#rcModal'); setTimeout(()=>$(r?'#rcTexto':'#rcTitulo').focus(), 60); }
+$('#rcNovo').onclick = ()=>abrirRecado(null);
+$('#rcFechar').onclick = ()=>fechar('#rcModal');
+$('#rcSalvar').onclick = async ()=>{ const titulo = limpa($('#rcTitulo').value); if(!titulo){ toast('Dê um título ao recado','var(--danger)'); $('#rcTitulo').focus(); return; }
+  const row = {titulo, grupo:limpa($('#rcGrupo').value)||null, enviado_em:$('#rcData').value||null, texto:$('#rcTexto').value.replace(/\s+$/,''), anexo_nome:limpa($('#rcAnexoNome').value)||null, anexo_url:limpa($('#rcAnexoUrl').value)||null};
+  const b = $('#rcSalvar'); b.disabled = true;
+  try{ if(rcEdit) await sb('/fc_recados?id=eq.'+rcEdit, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify(row)});
+    else await sb('/fc_recados', {method:'POST', headers:{Prefer:'return=minimal'}, body:JSON.stringify({...row, criado_por:eu.nome||eu.email})});
+    await carregarTudo(); fechar('#rcModal'); renderRecados(); toast('Recado guardado'); }
+  catch(err){ toast('Não salvou: '+err.message,'var(--danger)'); } finally{ b.disabled = false; } };
+$('#rcExcluir').onclick = async ()=>{ const r = (D.recados||[]).find(x=>x.id===rcEdit); if(!r) return;
+  if(!(await perguntar('Excluir recado?', r.titulo, {sim:'Excluir', perigo:true}))) return;
+  try{ await sb('/fc_recados?id=eq.'+r.id, {method:'DELETE'}); await carregarTudo(); fechar('#rcModal'); renderRecados(); toast('Recado excluído'); }
+  catch(err){ toast('Não excluiu: '+err.message,'var(--danger)'); } };
 
 /* ---------- acessos ---------- */
 async function renderAcessos(){
