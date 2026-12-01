@@ -436,7 +436,7 @@ const UMA_CHEGADA = ['louvor','transmissao'];   // todos da equipe chegam no mes
 const SEM_HORA = ['hospitalidade','babys','kids'];
 // Kids: "Culto normal" (escala de responsáveis), "Culto com a família" (crianças com os pais) ou "Ministração especial" (com convidados) — só o normal tem escala
 const KIDS_MODOS = [['normal','🧸 Culto normal'],['familia','👨‍👩‍👧 Culto com a família'],['especial','✨ Ministração especial']];
-const KIDS_TXT = {familia:'As crianças ficam com os pais no culto — não precisa escalar ninguém.', especial:'Ministração especial com convidados — não precisa escalar ninguém.'};
+const KIDS_TXT = {familia:'As crianças ficam com os pais no culto. Se alguém for dar apoio, marque abaixo.', especial:'Ministração especial com convidados. Se alguém for dar apoio, marque abaixo.'};
 const modoKids = r => r?.modo || (Object.values(r?.funcoes||{}).some(f=>(f.pessoas||[]).length) ? 'normal' : '');
 const kidsModoHtml = (r, attr) => `<div class="kmodo">${KIDS_MODOS.map(([k,t])=>`<button type="button" class="chipsel ${modoKids(r)===k?'on':''}" ${attr}="${k}">${t}</button>`).join('')}</div>`;   // sem horário: saem no topo do Flow, nessa ordem
 const TXT_FIM = 'a definir de acordo com a necessidade. Não havendo louvor, liberar o som ambiente.';
@@ -859,9 +859,7 @@ function secMinisterio(mid){
       corpo += `<div class="func"><div class="fh"><b>Horário de chegada</b><label class="chega">toda a equipe chega às <input data-chegmin value="${esc(ch)}" placeholder="—"></label></div></div>`; }
     if(mid==='kids'){ const mk = modoKids(r);
       corpo += `<div class="func"><div class="fh"><b>Como vai ser neste culto?</b></div>${kidsModoHtml(r, 'data-kmodo')}</div>`;
-      if(mk!=='normal'){ corpo += `<p class="hint" style="margin:4px 0 10px">${KIDS_TXT[mk] || 'Escolha uma opção acima.'}</p>`;
-        corpo += `<button type="button" class="go" data-salvar="kids">Salvar ${esc(m.nome)}</button>`;
-        return `<div class="card msec m-${mid}" data-sec="${mid}"><div class="mhead"><h3 style="margin:0">${esc(m.nome)}</h3></div>${porQuem(reg)}<div style="margin-top:8px">${corpo}</div></div>`; } }
+      if(KIDS_TXT[mk]) corpo += `<p class="hint" style="margin:4px 0 10px">${KIDS_TXT[mk]}</p>`; }
     const vzIds = vozFns(mid).map(f=>f.id);
     corpo += (m.funcoes||[]).filter(fn=>!vzIds.includes(fn.id)).map(fn=>{ const f = r.funcoes[fn.id] || {pessoas:[], chegada:fn.chegada||''}; const extra = f.pessoas.filter(n=>!membros.some(p=>p.nome===n));
       // quem tem a habilidade (ou ainda não tem nada marcado) aparece direto; o resto fica em "ver todos"
@@ -919,8 +917,7 @@ function leituraMin(mid, r){
   const m = D.ministerios.find(x=>x.id===mid);
   const linhas = (m.funcoes||[]).map(fn=>{ const f = r.funcoes[fn.id]||{pessoas:[]}; return `<tr><td><b>${esc(rotuloFn(fn, f))}</b></td><td>${f.pessoas.length?esc(f.pessoas.join(' / ')):'<span class="vazio">—</span>'}</td><td class="r">${esc(f.chegada||'')}</td></tr>`; }).join('');
   let h = '';
-  if(mid==='kids' && modoKids(r)==='familia') return `<p class="leit" style="margin:0">👨‍👩‍👧 <b>Culto com a família</b> — as crianças ficam com os pais no culto.</p>`;
-  if(mid==='kids' && modoKids(r)==='especial') return `<p class="leit" style="margin:0">✨ <b>Ministração especial</b> — com convidados.</p>`;
+  if(mid==='kids' && modoKids(r)) h += `<p class="leit" style="margin:0 0 6px"><b>${esc((KIDS_MODOS.find(x=>x[0]===modoKids(r))||[])[1]||'')}</b></p>`;
   if(mid==='louvor' && r.convidados?.ativo) h += `<p class="leit" style="margin:0 0 6px"><b>Louvor por convidados:</b> ${esc(r.convidados.grupo||'—')}</p>`;
   if(mid==='louvor') h += `<p class="leit" style="margin:0 0 6px"><b>Responsável do dia:</b> ${r.responsavel?esc(r.responsavel):'<span class="vazio">—</span>'}</p>`;
   h += `<table class="leitab">${linhas}</table>`;
@@ -997,8 +994,7 @@ function ligarCulto(){
     const n = limpa(await perguntar('Outra pessoa', 'Digite o nome de quem vai cantar (pode ser alguém de fora do ministério).', {sim:'Incluir', input:{ph:'Nome'}})); if(!n) return;
     vozToggle(rasc[mid], mid, n); marcarSujo(); redesenhar(mid); });
   box.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>$(`[data-sec="${b.dataset.ir}"]`)?.scrollIntoView({behavior:'smooth', block:'start'}));
-  box.querySelectorAll('[data-kmodo]').forEach(b=>b.onclick=()=>{ lerSecao('kids'); const r = rasc.kids; r.modo = b.dataset.kmodo;
-    if(r.modo!=='normal') Object.values(r.funcoes||{}).forEach(f=>{ f.pessoas = []; }); marcarSujo(); redesenhar('kids'); });
+  box.querySelectorAll('[data-kmodo]').forEach(b=>b.onclick=()=>{ lerSecao('kids'); const r = rasc.kids; r.modo = b.dataset.kmodo; marcarSujo(); redesenhar('kids'); });
   const cvon = box.querySelector('[data-cvon]'); if(cvon) cvon.onchange = async ()=>{ lerSecao('louvor'); const r = rasc.louvor;
     if(cvon.checked){
       const tem = Object.values(r.funcoes||{}).some(f=>(f.pessoas||[]).length);
@@ -1109,7 +1105,7 @@ function folhaHtml(data){
   // equipe sem horário (Hospitalidade, Portão, Kids) antes da Abertura
   // funções "Kids 1 - Responsável" / "Kids 1 - Apoio" viram uma linha só: Kids 1 → Resp.: X · Apoio: Y
   const equipe = [];
-  SEM_HORA.forEach(mid=>{ const d = rasc[mid]; if(mid==='kids' && ['familia','especial'].includes(modoKids(d))){ equipe.push({g:'Kids', q:modoKids(d)==='familia' ? 'Culto com a família' : 'Ministração especial'}); return; } (D.ministerios.find(m=>m.id===mid)?.funcoes||[]).forEach(f=>{ const q = d ? nomes(d, f.id) : ''; if(!q) return;
+  SEM_HORA.forEach(mid=>{ const d = rasc[mid]; if(mid==='kids' && ['familia','especial'].includes(modoKids(d))) equipe.push({g:'Kids', q:modoKids(d)==='familia' ? 'Culto com a família' : 'Ministração especial'}); (D.ministerios.find(m=>m.id===mid)?.funcoes||[]).forEach(f=>{ const q = d ? nomes(d, f.id) : ''; if(!q) return;
     const [g, sub] = f.nome.split(/\s+-\s+/); const ult = equipe[equipe.length-1];
     if(sub){ const txt = `${sub.replace(/^Respons[aá]vel$/i,'Resp.')}: ${q}`; if(ult && ult.g===g) ult.q += ' · '+txt; else equipe.push({g, q:txt}); }
     else equipe.push({g:f.nome, q}); }); });
@@ -1245,7 +1241,7 @@ function escalaHtml(m, membros){
   const datas = Object.keys(escR).sort();
   const dias = datas.map(d=>{ const r = escR[d], c = cultoDe(d), ceia = tipoDe(d)==='ceia';
     const vzIds = vozFns(m.id).map(f=>f.id), mk = m.id==='kids' ? modoKids(r) : null;
-    const fns = (m.id==='kids' ? `<div class="escfn"><div class="fl">Culto</div>${kidsModoHtml(r, 'data-ekm="'+d+'" data-ekmv')}</div>` : '') + (mk!==null && mk!=='normal' ? (mk ? `<div class="hint" style="margin:2px 0 6px">${KIDS_TXT[mk]}</div>` : '') : (m.funcoes||[]).filter(fn=>!vzIds.includes(fn.id)).map(fn=>{ const f = r.funcoes[fn.id] || {pessoas:[]};
+    const fns = (m.id==='kids' ? `<div class="escfn"><div class="fl">Culto</div>${kidsModoHtml(r, 'data-ekm="'+d+'" data-ekmv')}</div>` : '') + (mk!==null && false ? '' : (m.funcoes||[]).filter(fn=>!vzIds.includes(fn.id)).map(fn=>{ const f = r.funcoes[fn.id] || {pessoas:[]};
       const serve = p => servePara(fn, p, m.id);
       const vis = membros.filter(p=>serve(p) || f.pessoas.includes(p.nome)), extra = f.pessoas.filter(n=>!membros.some(p=>p.nome===n));
       return `<div class="escfn"><div class="fl">${esc(fn.nome)}</div><div class="chips">
@@ -1271,8 +1267,7 @@ function ligarEscala(){
     escSujo.add(d); sujo = true; const y = window.scrollY; renderMinisterios(); window.scrollTo(0, y); });
   const redEsc = d => { escSujo.add(d); sujo = true; const y = window.scrollY; renderMinisterios(); window.scrollTo(0, y); };
   box.querySelectorAll('[data-vz]').forEach(b=>b.onclick=()=>{ const [d, n] = b.dataset.vz.split('|'); vozToggle(escR[d], mid, n); redEsc(d); });
-  box.querySelectorAll('[data-ekm]').forEach(b=>b.onclick=()=>{ const d = b.dataset.ekm, r = escR[d]; r.modo = b.dataset.ekmv;
-    if(r.modo!=='normal') Object.values(r.funcoes||{}).forEach(f=>{ f.pessoas = []; }); escSujo.add(d); sujo = true; const y = window.scrollY; renderMinisterios(); window.scrollTo(0, y); });
+  box.querySelectorAll('[data-ekm]').forEach(b=>b.onclick=()=>{ const d = b.dataset.ekm, r = escR[d]; r.modo = b.dataset.ekmv; escSujo.add(d); sujo = true; const y = window.scrollY; renderMinisterios(); window.scrollTo(0, y); });
   box.querySelectorAll('[data-vzmic]').forEach(sl=>sl.onchange=()=>{ const [d, n] = sl.dataset.vzmic.split('|'); vozMover(escR[d], mid, n, sl.value); redEsc(d); });
   box.querySelectorAll('[data-evoz]').forEach(c=>c.onchange=()=>{ const [d, fid] = c.dataset.evoz.split('|'); escR[d].funcoes[fid].voz = c.checked; escSujo.add(d); sujo = true; const y = window.scrollY; renderMinisterios(); window.scrollTo(0, y); });
   box.querySelector('[data-escfechar]').onclick = async ()=>{ if(escSujo.size && !(await perguntar('Fechar sem salvar?', 'Há cultos com mudanças na escala que ainda não foram salvas.', {sim:'Fechar sem salvar', perigo:true}))) return; escMin = null; escSujo = new Set(); sujo = false; renderMinisterios(); };
