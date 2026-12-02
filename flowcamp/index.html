@@ -535,6 +535,7 @@ Oração de abertura com a Pra. Ana"></textarea>
     <div class="row" style="margin-top:14px">
       <button class="btn dark" id="peSalvar" type="button">Salvar correção</button>
       <button class="btn" id="peFechar" type="button">Fechar</button>
+      <button class="link red" id="peExcluir" type="button" style="margin-left:auto">Excluir cadastro</button>
     </div>
   </div>
 </div>
@@ -788,6 +789,10 @@ function abrirParticipante(id){
   $('#peAlerg').value = p.alergias||''; $('#peObs').value = p.obs||''; $('#peEq').value = p.observacao_equipe||'';
   abrir('#paModal'); }
 $('#peFechar').onclick = ()=>fechar('#paModal');
+$('#peExcluir').onclick = async ()=>{ const p = (D.participantes||[]).find(x=>x.id===paEdit); if(!p) return;
+  if(!(await perguntar('Excluir cadastro?', `${nomeBonito(p.nome)} vai sair da lista de participantes. Isso não pode ser desfeito.`, {sim:'Excluir', perigo:true}))) return;
+  try{ await sb('/fc_participantes?id=eq.'+p.id, {method:'DELETE'}); await carregarTudo(); fechar('#paModal'); render(); toast('Cadastro excluído'); }
+  catch(e){ toast('Não excluiu: '+e.message,'var(--danger)'); } };
 $('#peSalvar').onclick = async ()=>{
   const nome = limpa($('#peNome').value); if(!nome){ toast('O nome não pode ficar vazio','var(--danger)'); return; }
   const row = {nome, nascimento:$('#peNasc').value||null, responsavel:limpa($('#peResp').value)||null, telefones:limpa($('#peTel').value)||null,
