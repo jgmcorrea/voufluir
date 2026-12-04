@@ -50,6 +50,15 @@ main{max-width:960px;margin:0 auto;padding:16px}
 textarea.field{min-height:60px;resize:vertical;line-height:1.4}
 label.lb,.lb{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .go{width:100%;margin-top:14px;padding:15px;border-radius:14px;background:var(--brand);box-shadow:inset 0 -4px 0 var(--brand2);color:#fff;font-size:17px;font-weight:700}
+.ck{border:1px solid var(--line,#e5e5e5);border-radius:14px;padding:12px;margin-top:10px;background:#fff}
+.ck.chegou{border-color:#9fd3b1;background:#f4fbf6}
+.ck .top{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.ck .bts{display:flex;gap:6px;flex-wrap:wrap}
+.ck .saude{margin-top:6px;font-size:14px}
+.ck .rem{display:grid;grid-template-columns:1.3fr 1fr;gap:8px;margin-top:8px}
+.ck .rem label{font-size:12px;font-weight:600;color:#666;display:block;margin-bottom:3px}
+.ck .rem textarea{min-height:44px;resize:vertical;width:100%}
+@media(max-width:640px){.ck .rem{grid-template-columns:1fr}.ck .bts{width:100%}.ck .bts > *{flex:1;justify-content:center}}
 .tag{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--chip);font-weight:600;white-space:nowrap}
 .tag.ok{background:#e1f3e7;color:#1f6e43}
 .tag.pend{background:#fff1d6;color:#8a5a00}
@@ -201,6 +210,7 @@ a.btn{text-decoration:none;display:inline-block}
   <nav id="nav">
     <button data-v="painel" class="on" type="button">Resumo</button>
     <button data-v="participantes" type="button">Participantes</button>
+    <button data-v="checkin" type="button">Check-in</button>
     <button data-v="doacoes" type="button">Doações</button>
     <button data-v="voluntarios" type="button">Voluntários</button>
     <button data-v="lista" type="button">O que precisamos</button>
@@ -244,6 +254,24 @@ a.btn{text-decoration:none;display:inline-block}
       <h3>Atualizar com novas inscrições</h3>
       <p class="hint" style="margin:0 0 8px">Na planilha de respostas do Google: <b>Arquivo → Fazer download → Valores separados por vírgula (.csv)</b>. Depois escolha o arquivo aqui. Quem já está na lista não é duplicado. Ou peça ao Claude para atualizar direto da planilha.</p>
       <input type="file" id="paCsv" accept=".csv,text/csv" class="field">
+    </div>
+  </section>
+
+  <!-- CHECK-IN -->
+  <section class="view" id="v-checkin">
+    <div class="kpis" id="ckKpis"></div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Check-in</h3><span class="hint" id="ckConta"></span></div>
+      <p class="hint" style="margin:4px 0 8px">Marque quem chegou e quem entregou a autorização. Se o responsável deixar remédio, anote qual e os horários. Salva sozinho e aparece para todos.</p>
+      <input class="field" id="ckBusca" type="search" placeholder="Buscar participante…" autocomplete="off">
+      <div class="filtros" id="ckFiltros">
+        <button type="button" class="chipsel on" data-ckf="todos">Todos</button>
+        <button type="button" class="chipsel" data-ckf="falta">Ainda não chegaram</button>
+        <button type="button" class="chipsel" data-ckf="semaut">Sem autorização</button>
+        <button type="button" class="chipsel" data-ckf="remedio">Com remédio</button>
+        <button type="button" class="chipsel" data-ckf="saude">Com alergia / restrição</button>
+      </div>
+      <div id="ckLista"></div>
     </div>
   </section>
 
@@ -657,12 +685,12 @@ $('#loginForm').onsubmit = async e=>{
 };
 
 /* ---------- dados ---------- */
-let D = load(K.cache, {refeicoes:[], itens:[], doacoes:[], voluntarios:[], participantes:[], tarefas:[], programacao:[], recados:[]});
+let D = load(K.cache, {refeicoes:[], itens:[], doacoes:[], voluntarios:[], participantes:[], tarefas:[], programacao:[], recados:[], checkin:[]});
 async function carregarTudo(){
-  const [refeicoes, itens, doacoes, voluntarios, participantes, tarefas, equipe, programacao, recados] = await Promise.all([
+  const [refeicoes, itens, doacoes, voluntarios, participantes, tarefas, equipe, programacao, recados, checkin] = await Promise.all([
     sb('/fc_refeicoes?select=*&order=ordem'), sb('/fc_itens?select=*&order=ordem,criado_em'),
-    sb('/fc_doacoes?select=*&order=criado_em.desc'), sb('/fc_voluntarios?select=*&order=criado_em'), sb('/fc_participantes?select=*&order=nome'), sb('/fc_tarefas?select=*&order=criado_em').catch(()=>[]), sb('/rpc/fc_equipe', {method:'POST', body:'{}'}).catch(()=>D.equipe||[]), sb('/fc_programacao?select=*&order=dia,inicio').catch(()=>D.programacao||[]), sb('/fc_recados?select=*&order=enviado_em.desc.nullslast,criado_em.desc').catch(()=>D.recados||[])]);
-  D = {refeicoes, itens, doacoes, voluntarios, participantes, tarefas, equipe, programacao, recados}; save(K.cache, D);
+    sb('/fc_doacoes?select=*&order=criado_em.desc'), sb('/fc_voluntarios?select=*&order=criado_em'), sb('/fc_participantes?select=*&order=nome'), sb('/fc_tarefas?select=*&order=criado_em').catch(()=>[]), sb('/rpc/fc_equipe', {method:'POST', body:'{}'}).catch(()=>D.equipe||[]), sb('/fc_programacao?select=*&order=dia,inicio').catch(()=>D.programacao||[]), sb('/fc_recados?select=*&order=enviado_em.desc.nullslast,criado_em.desc').catch(()=>D.recados||[]), sb('/fc_checkin?select=*').catch(()=>D.checkin||[])]);
+  D = {refeicoes, itens, doacoes, voluntarios, participantes, tarefas, equipe, programacao, recados, checkin}; save(K.cache, D);
 }
 const refNome = r => r ? `${TIPOS[r.tipo]} · ${diaTxt(r.dia)}` : '';
 const refCurto = r => `${TIPOS[r.tipo]} ${DIAS[deISO(r.dia).getDay()].slice(0,3).toLowerCase()}`;
@@ -688,7 +716,7 @@ function irPara(v){
 }
 $$('nav button').forEach(b=>b.onclick=()=>irPara(b.dataset.v));
 function render(){
-  ({painel:renderPainel, participantes:renderParticipantes, doacoes:renderDoacoes, voluntarios:renderVoluntarios, lista:renderLista, checklist:renderChecklist, programacao:renderProgramacao, recados:renderRecados, acessos:renderAcessos}[vista]||renderPainel)();
+  ({painel:renderPainel, participantes:renderParticipantes, checkin:renderCheckin, doacoes:renderDoacoes, voluntarios:renderVoluntarios, lista:renderLista, checklist:renderChecklist, programacao:renderProgramacao, recados:renderRecados, acessos:renderAcessos}[vista]||renderPainel)();
   $('#dlNomes').innerHTML = [...new Set([...D.doacoes.map(d=>d.doador), ...D.voluntarios.map(v=>v.nome)])].sort().map(n=>`<option value="${esc(n)}">`).join('');
 }
 
@@ -1340,6 +1368,53 @@ $('#paPdf').onclick = async ()=>{ const b = $('#paPdf'); b.disabled = true; cons
 /* ---------- recados enviados nos grupos ---------- */
 const zap = t => esc(t).replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/(^|\s)_([^_\n]+)_(?=\s|$)/g,'$1<i>$2</i>').replace(/~([^~\n]+)~/g,'<s>$1</s>');
 let rcEdit = null, rcAbertos = new Set();
+/* ---------- check-in ---------- */
+let ckFiltro = 'todos';
+const ckDe = id => (D.checkin||[]).find(c=>c.participante_id===id) || {participante_id:id};
+function renderCheckin(){
+  const P = D.participantes||[], C = P.map(p=>ckDe(p.id));
+  $('#ckKpis').innerHTML = [[`${C.filter(c=>c.chegou).length}/${P.length}`,'chegaram'], [`${C.filter(c=>c.autorizacao).length}/${P.length}`,'autorizações entregues'], [C.filter(c=>(c.remedio||'').trim()).length,'deixaram remédio'], [P.filter(p=>p.alergias).length,'com alergia / restrição']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  const q = semAcento($('#ckBusca').value);
+  let l = P.filter(p=>!q || semAcento(p.nome).includes(q));
+  if(ckFiltro==='falta') l = l.filter(p=>!ckDe(p.id).chegou);
+  if(ckFiltro==='semaut') l = l.filter(p=>!ckDe(p.id).autorizacao);
+  if(ckFiltro==='remedio') l = l.filter(p=>(ckDe(p.id).remedio||'').trim());
+  if(ckFiltro==='saude') l = l.filter(p=>p.alergias);
+  $('#ckConta').textContent = `${l.length} de ${P.length}`;
+  $('#ckLista').innerHTML = l.map(p=>{ const c = ckDe(p.id), i = idadeNoEvento(p.nascimento);
+    return `<div class="ck ${c.chegou?'chegou':''}" data-ck="${p.id}"><div class="top"><div><b>${esc(nomeBonito(p.nome))}</b> ${i!=null?`<span class="tag">${i} anos</span>`:''}
+        <div class="saude">${p.alergias?`<span class="tag alerg">⚠️ ${esc(p.alergias)}</span>`:'<span class="hint">Sem alergia ou doença informada</span>'}</div></div>
+      <div class="bts"><button class="grp ${c.chegou?'on':''}" data-ckb="chegou" type="button" aria-pressed="${!!c.chegou}">${c.chegou?'✓ Chegou':'Chegou'}</button><button class="grp pg ${c.autorizacao?'on':''}" data-ckb="autorizacao" type="button" aria-pressed="${!!c.autorizacao}">${c.autorizacao?'✓ Autorização':'Autorização'}</button></div></div>
+      <div class="rem"><div><label>💊 Remédio que deixaram</label><textarea class="field" data-ckt="remedio" placeholder="Ex.: Dipirona gotas, 20 gotas">${esc(c.remedio||'')}</textarea></div>
+        <div><label>⏰ Horários</label><textarea class="field" data-ckt="horarios" placeholder="Ex.: 8h e 20h">${esc(c.horarios||'')}</textarea></div></div>
+      ${c.atualizado_por?`<div class="hint" style="margin-top:4px">Atualizado por ${esc(c.atualizado_por)}</div>`:''}</div>`; }).join('') || '<p class="vazio">Ninguém nesse filtro.</p>';
+}
+async function ckSalvar(id, campos){
+  const D2 = D.checkin ||= []; let c = D2.find(x=>x.participante_id===id); const antes = c ? {...c} : null;
+  if(!c){ c = {participante_id:id}; D2.push(c); }
+  Object.assign(c, campos, {atualizado_por: eu.nome||eu.email}); save(K.cache, D);
+  try{ await sb('/fc_checkin?on_conflict=participante_id', {method:'POST', headers:{Prefer:'resolution=merge-duplicates,return=minimal'}, body:JSON.stringify({participante_id:id, ...campos, atualizado_por:eu.nome||eu.email, atualizado_em:new Date().toISOString()})}); return true; }
+  catch(err){ if(antes) Object.assign(c, antes); else D2.splice(D2.indexOf(c),1); save(K.cache, D); toast('Não consegui salvar. Confira a internet.','var(--danger)'); return false; }
+}
+$('#ckBusca').oninput = renderCheckin;
+$('#ckFiltros').onclick = e=>{ const b = e.target.closest('[data-ckf]'); if(!b) return; ckFiltro = b.dataset.ckf; $$('#ckFiltros .chipsel').forEach(x=>x.classList.toggle('on', x===b)); renderCheckin(); };
+document.addEventListener('click', async e=>{ const b = e.target.closest('[data-ckb]'); if(!b || b.disabled) return;
+  const id = b.closest('[data-ck]').dataset.ck, campo = b.dataset.ckb, v = !ckDe(id)[campo], p = (D.participantes||[]).find(x=>x.id===id);
+  const campos = {[campo]: v}; if(campo==='chegou') campos.chegou_em = v ? new Date().toISOString() : null;
+  b.disabled = true; const ok = await ckSalvar(id, campos); renderCheckin();
+  if(ok) toast(campo==='chegou' ? (v?`✓ ${primeiroNome(nomeBonito(p.nome))} chegou`:'Chegada desmarcada') : (v?`✓ Autorização de ${primeiroNome(nomeBonito(p.nome))} entregue`:'Autorização desmarcada'));
+});
+document.addEventListener('change', async e=>{ const t = e.target.closest('[data-ckt]'); if(!t) return;
+  const id = t.closest('[data-ck]').dataset.ck; const v = t.value.trim() || null;
+  if((ckDe(id)[t.dataset.ckt]||null) === v) return;
+  if(await ckSalvar(id, {[t.dataset.ckt]: v})){ toast('Salvo'); if(!document.activeElement?.closest?.('#v-checkin textarea')) renderCheckin(); }
+});
+// atualiza a lista a cada 10 s enquanto a aba está aberta (várias pessoas fazendo check-in ao mesmo tempo)
+setInterval(async ()=>{ if(vista!=='checkin' || document.hidden || !sess) return;
+  if(document.activeElement?.closest?.('#v-checkin textarea, #v-checkin input')) return;
+  try{ D.checkin = await sb('/fc_checkin?select=*'); save(K.cache, D); if(vista==='checkin' && !document.activeElement?.closest?.('#v-checkin textarea, #v-checkin input')) renderCheckin(); }catch(_){}
+}, 10000);
+
 function renderRecados(){
   const R = D.recados||[];
   $('#rcConta').textContent = R.length ? `${R.length} recado${R.length===1?'':'s'}` : '';
