@@ -420,7 +420,7 @@ const SB = 'https://wengqckoknqqgeucgubg.supabase.co';
 const SB_URL = SB + '/rest/v1';
 const SB_KEY = 'sb_publishable_JuPHTEh530A0RGsn4CugKg_L-DaKIBm';
 const K = {sess:'vf8_sess', eu:'fl1_eu', cache:'fl1_cache'};
-const MOMENTOS = [['louvor','Louvor (início)'],['ceia','Santa Ceia'],['oferta','Oferta'],['pos','Depois da oferta']];
+const MOMENTOS = [['louvor','Louvor (início)'],['louvor2','Louvor (2º momento)'],['ceia','Santa Ceia'],['oferta','Oferta'],['pos','Depois da oferta']];
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const DIAS = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
 const TXT_CRIANCAS = 'Ver sequência das artes, Oferta e Crianças, na ficha da projeção.';
@@ -1110,9 +1110,13 @@ function folhaHtml(data){
     if(sub){ const txt = `${sub.replace(/^Respons[aá]vel$/i,'Resp.')}: ${q}`; if(ult && ult.g===g) ult.q += ' · '+txt; else equipe.push({g, q:txt}); }
     else equipe.push({g:f.nome, q}); }); });
   const topo = equipe.length ? `<div class="bl equipe">${equipe.map(({g,q})=>`<div></div><div class="n">${esc(g)}</div><div>${esc(q)}</div>`).join('')}</div>` : '';
-  const blocos = topo + p.blocos.filter(b=>b.ativo!==false && b.tipo!=='hospitalidade' && (b.tipo!=='ceia' || ceia)).map(b=>{
+  const ativos = p.blocos.filter(b=>b.ativo!==false && b.tipo!=='hospitalidade' && (b.tipo!=='ceia' || ceia));
+  // 2º momento de louvor: as músicas vão no primeiro momento livre chamado "Louvor…"; se não houver, saem junto do louvor principal
+  const bL2 = ativos.find(b=>b.tipo==='livre' && /^\s*louvor/i.test(b.titulo||''));
+  const blocos = topo + ativos.map(b=>{
     let resp = b.resp, extra = '';
-    if(b.tipo==='louvor'){ resp = L.responsavel; const m = musicas('louvor'); if(m) extra = `<div class="sub"><div class="mlab" style="margin-left:46px">Músicas</div>${m}</div>`; }
+    if(b.tipo==='louvor'){ resp = L.responsavel; const m = musicas('louvor'), m2 = bL2 ? '' : musicas('louvor2'); if(m || m2) extra = `<div class="sub">${m?`<div class="mlab" style="margin-left:46px">Músicas</div>${m}`:''}${m2?`<div class="mlab" style="margin-left:46px">2º momento</div>${m2}`:''}</div>`; }
+    if(b===bL2){ const m = musicas('louvor2'); if(m) extra = `<div class="sub"><div class="mlab" style="margin-left:46px">Músicas</div>${m}</div>`; }
     if(b.tipo==='ceia'){ const m = musicas('ceia'); if(m) extra = `<div class="sub"><div class="mlab" style="margin-left:46px">Música</div>${m}</div>`; }
     if(b.tipo==='oferta'){ const m1 = musicas('oferta'), m2 = musicas('pos'); extra = `<div class="sub">${m1?`<div class="mlab" style="margin-left:46px">Música</div>${m1}`:''}<div class="crian"><b>AVISO PARA CRIANÇAS</b><span>${TXT_CRIANCAS}</span></div>${m2}</div>`; }
     const avs = b.tipo==='avisos' ? linhasAvisos(b, data) : [];
