@@ -1121,6 +1121,9 @@ function folhaHtml(data){
     if(b.tipo==='oferta'){ const m1 = musicas('oferta'), m2 = musicas('pos'); extra = `<div class="sub">${m1?`<div class="mlab" style="margin-left:46px">Música</div>${m1}`:''}<div class="crian"><b>AVISO PARA CRIANÇAS</b><span>${TXT_CRIANCAS}</span></div>${m2}</div>`; }
     const avs = b.tipo==='avisos' ? linhasAvisos(b, data) : [];
     if(avs.length) extra = `<div class="sub" style="margin-top:6px">${avs.map((t,i)=>`<div class="ml aviso"><span class="k">${i+1}</span><span>${esc(t)}</span></div>`).join('')}</div>`;
+    // sem o momento "Oferta" ativo, as músicas da oferta e de depois da oferta saem junto de Avisos / Oferta
+    if(b.tipo==='avisos' && !ativos.some(x=>x.tipo==='oferta')){ const m1 = musicas('oferta'), m2 = musicas('pos');
+      if(m1 || m2) extra += `<div class="sub">${m1?`<div class="mlab" style="margin-left:46px">Música da oferta</div>${m1}`:''}${m2?`<div class="mlab" style="margin-left:46px">Depois da oferta</div>${m2}`:''}</div>`; }
     if(b.tipo==='encerramento') extra = `<div class="sub"><div class="ml"><span class="k fim">Música - ${n+1}</span><span>${TXT_FIM}</span></div></div>`;
     const tit = b.tipo==='louvor' ? `${esc(b.titulo)}<small>(responsável do dia)</small>` : esc(b.titulo);
     return `<div class="bl"><div class="t">${esc(b.hora)}</div><div class="n">${tit}</div><div>${esc(resp||'')}</div>${extra}${nota(b)}</div>`;
