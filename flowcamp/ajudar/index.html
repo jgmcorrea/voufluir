@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2c5016">
 <title>Quero ajudar · Flow Camp 2026</title>
-<meta name="description" content="Ajude o Flow Camp 2026 (4 a 6 de dezembro): seja voluntário nas refeições ou doe o que estamos precisando.">
+<meta name="description" content="Ajude o Flow Camp: seja voluntário nas refeições ou na limpeza, ou doe o que estamos precisando.">
 <meta property="og:title" content="Quero ajudar · Flow Camp 2026">
-<meta property="og:description" content="Seja voluntário nas refeições ou doe o que precisamos. 4 a 6 de dezembro.">
+<meta property="og:description" content="Seja voluntário nas refeições ou na limpeza, ou doe o que precisamos.">
 <meta property="og:image" content="https://voufluir.joao-m2ldigital.workers.dev/flowcamp/arte.jpg?v=2">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/logo.png">
@@ -80,7 +80,7 @@ label.lb,.lb{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
 <div class="topo">
   <img src="/flowcamp/arte.jpg?v=2" alt="Flow Camp 2026 — 4 a 6 de dezembro">
   <h1>QUERO AJUDAR!</h1>
-  <p>Seja voluntário nas refeições ou doe o que precisamos</p>
+  <p>Seja voluntário nas refeições ou na limpeza, ou doe o que precisamos</p>
 </div>
 <main>
   <div class="card" id="form">
@@ -92,9 +92,9 @@ label.lb,.lb{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
     <input class="field" id="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="(47) 99999-9999">
 
     <div class="parte">
-      <label class="ptit"><input type="checkbox" id="querVol"> <span>🍽️ Quero ser voluntário nas refeições</span></label>
+      <label class="ptit"><input type="checkbox" id="querVol"> <span>🙋 Quero ser voluntário (refeições ou limpeza)</span></label>
       <div id="boxVol" hidden>
-        <div class="lb">Em quais refeições você pode ajudar? <small>(marque todas que der)</small></div>
+        <div class="lb">Em quais horários você pode ajudar? <small>(marque todos que der)</small></div>
         <div id="refs"><p class="hint">Carregando…</p></div>
         <div class="lb">Prefere ajudar com <small>(opcional)</small></div>
         <div class="chips" id="funs"></div>
@@ -126,7 +126,8 @@ label.lb,.lb{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
 <script>
 const SB = 'https://wengqckoknqqgeucgubg.supabase.co/rest/v1';
 const KEY = 'sb_publishable_JuPHTEh530A0RGsn4CugKg_L-DaKIBm';
-const TIPOS = {cafe:'Café da manhã', almoco:'Almoço', lanche:'Café da tarde', jantar:'Jantar', ceia:'Ceia'};
+const TIPOS = {cafe:'Café da manhã', almoco:'Almoço', lanche:'Café da tarde', jantar:'Jantar', ceia:'Ceia', limpeza:'Limpeza geral', banheiros:'Limpeza dos banheiros', locais:'Limpeza dos locais'};
+const LIMPEZA = ['limpeza','banheiros','locais'];
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const FUN = ['Cozinhar','Servir','Lavar louça / limpeza','Onde precisar'];
 const $ = s => document.querySelector(s);
@@ -142,7 +143,7 @@ const nomeRef = r => { const x = new Date(r.dia+'T12:00'); return `${TIPOS[r.tip
 function desenharRefs(){
   const abertas = REFS.filter(temVaga), dias = {}; abertas.forEach(r=>(dias[r.dia] ||= []).push(r));
   $('#refs').innerHTML = abertas.length ? Object.entries(dias).map(([d, rs])=>{ const x = new Date(d+'T12:00');
-    return `<div class="dia"><b>${DIAS[x.getDay()]}, ${x.getDate()}/${x.getMonth()+1}</b><div class="chips">${rs.map(r=>`<button type="button" class="chip ${sel.has(r.id)?'on':''}" data-r="${esc(r.id)}" aria-pressed="${sel.has(r.id)}">${TIPOS[r.tipo]||r.tipo}${r.hora?` <small>${esc(r.hora)}</small>`:''}${r.faltam!=null?` <small class="vg">· ${Number(r.faltam)===1?'falta 1':'faltam '+Number(r.faltam)}</small>`:''}</button>`).join('')}</div></div>`; }).join('')
+    return `<div class="dia"><b>${DIAS[x.getDay()]}, ${x.getDate()}/${x.getMonth()+1}</b><div class="chips">${rs.map(r=>`<button type="button" class="chip ${sel.has(r.id)?'on':''}" data-r="${esc(r.id)}" aria-pressed="${sel.has(r.id)}">${LIMPEZA.includes(r.tipo)?'🧹':'🍽️'} ${TIPOS[r.tipo]||r.tipo}${r.hora?` <small>${esc(r.hora)}</small>`:''}${r.faltam!=null?` <small class="vg">· ${Number(r.faltam)===1?'falta 1':'faltam '+Number(r.faltam)}</small>`:''}</button>`).join('')}</div></div>`; }).join('')
     : '<p class="hint">🙌 Todas as vagas de voluntário já foram preenchidas. Obrigado! Você ainda pode ajudar com uma doação.</p>';
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{ sel.has(b.dataset.r) ? sel.delete(b.dataset.r) : sel.add(b.dataset.r); $('#erro').textContent=''; desenharRefs(); });
   $('#funs').closest('#boxVol').querySelectorAll('.lb')[1].hidden = $('#funs').hidden = !abertas.length;
@@ -177,7 +178,7 @@ function desenharItens(){
   document.querySelectorAll('[data-q]').forEach(x=>x.oninput=()=>{ marc.set(x.dataset.q, x.value); });
 }
 const carregarItens = ()=> rpc('fc_itens_publicos_v2').then(r=>{ ITENS = r||[]; [...marc.keys()].forEach(id=>{ const i = ITENS.find(x=>x.id===id); if(!i || (i.faltam!==null && Number(i.faltam)<=0)) marc.delete(id); }); desenharItens(); });
-carregarRefs().catch(()=>{ $('#refs').innerHTML = '<p class="hint">Não consegui carregar as refeições. Confira a internet e recarregue a página.</p>'; });
+carregarRefs().catch(()=>{ $('#refs').innerHTML = '<p class="hint">Não consegui carregar os horários. Confira a internet e recarregue a página.</p>'; });
 carregarItens().catch(()=>{ $('#itens').innerHTML = '<p class="hint">Não consegui carregar a lista. Confira a internet e recarregue a página.</p>'; });
 let itensJson = '';
 function atualizar(){
@@ -204,7 +205,7 @@ $('#enviar').onclick = async ()=>{
   if(nome.length < 2) return erro('Digite seu nome.', '#nome');
   if(tel.replace(/\D/g,'').length < 8) return erro('Digite seu telefone com DDD.', '#tel');
   if(!vol && !doar) return erro('Marque se quer ser voluntário, doar, ou os dois.');
-  if(vol && !sel.size) return erro('Marque pelo menos uma refeição em que pode ajudar.');
+  if(vol && !sel.size) return erro('Marque pelo menos um horário em que pode ajudar.');
   if(doar && !marc.size && !outro) return erro('Marque pelo menos um item para doar (ou escreva o que quer doar).');
   if(doar){ const semQ = [...marc].filter(([id,q])=>{ const i = ITENS.find(x=>x.id===id); return !(Number(String(q).replace(',','.'))>0) && i && i.meta===null; });
     if(semQ.length) return erro(`Diga quantos vai doar de: ${semQ.map(([id])=>ITENS.find(x=>x.id===id).nome).join(', ')}.`);
@@ -218,8 +219,8 @@ $('#enviar').onclick = async ()=>{
       try{ await rpc('fc_doar', {p_nome:nome, p_telefone:tel, p_itens:[...marc].map(([id,q])=>({id, quantidade:String(q||'').replace(',','.')})), p_outro:outro||null, p_obs:obs}); feitoDoar = true; }
       catch(e){ carregarItens().catch(()=>{}); throw new Error((feitoVol ? 'Seu nome como voluntário já foi registrado. Sobre a doação: ' : '') + e.message); }
     }
-    const msg = vol && doar ? 'Recebemos seu nome para as refeições e a sua doação. A equipe vai falar com você pelo WhatsApp para confirmar.'
-      : vol ? 'Recebemos seu nome. A equipe do Flow Camp vai organizar as refeições e falar com você pelo WhatsApp para confirmar.'
+    const msg = vol && doar ? 'Recebemos seu nome como voluntário e a sua doação. A equipe vai falar com você pelo WhatsApp para confirmar.'
+      : vol ? 'Recebemos seu nome. A equipe do Flow Camp vai organizar os voluntários e falar com você pelo WhatsApp para confirmar.'
       : 'Recebemos sua doação. A equipe do Flow Camp vai falar com você pelo WhatsApp para combinar a entrega. Deus abençoe!';
     $('#pNome').textContent = nome.split(' ')[0]; $('#pMsg').textContent = msg; $('#form').hidden = true; $('#pronto').hidden = false; window.scrollTo(0,0);
   }catch(e){ erro(navigator.onLine ? e.message : 'Sem internet. Tente de novo.'); }

@@ -356,7 +356,7 @@ details.arq .in{padding:0 14px 14px}
     <div class="card">
       <div class="row" style="justify-content:space-between"><h3 style="margin:0">Programação do acampamento</h3><span class="hint" id="pgConta"></span></div>
       <div class="filtros" id="pgDias"></div>
-      <div class="row" style="margin:6px 0 4px"><button class="btn dark" id="pgNovo" type="button">+ Adicionar horário</button><button class="btn" id="pgPdf" type="button">📄 Gerar PDF</button><button class="btn" id="pgPdfVol" type="button">📄 PDF Voluntários</button></div>
+      <div class="row" style="margin:6px 0 4px"><button class="btn dark" id="pgNovo" type="button">+ Adicionar horário</button><button class="btn" id="pgNovoRf" type="button" hidden>+ Refeição / limpeza</button><button class="btn" id="pgPdf" type="button">📄 Gerar PDF</button><button class="btn" id="pgPdfVol" type="button">📄 PDF Voluntários</button></div>
       <div id="pgLista"></div>
       <p class="hint" style="margin:12px 0 0" id="pgDica"></p>
     </div>
@@ -459,7 +459,7 @@ details.arq .in{padding:0 14px 14px}
       <div><label class="lb" for="vNome">Nome</label><input class="field" id="vNome" autocomplete="off" list="dlNomes"></div>
       <div><label class="lb" for="vTel">Telefone (opcional)</label><input class="field" id="vTel" inputmode="tel" autocomplete="off"></div>
     </div>
-    <label class="lb">Em quais refeições pode ajudar? (marque todas que der)</label>
+    <label class="lb">Em quais refeições ou limpezas pode ajudar? (marque todas que der)</label>
     <div id="vRefs"></div>
     <label class="lb">Prefere ajudar com (opcional)</label>
     <div class="chips" id="vFun"></div>
@@ -483,14 +483,26 @@ details.arq .in{padding:0 14px 14px}
       <div id="rfChegBox"><label class="lb" for="rfCheg">Chegada dos voluntários</label><input class="field" id="rfCheg" type="time"></div>
       <div><label class="lb" for="rfVagas">Vagas de voluntários</label><input class="field" id="rfVagas" type="number" min="0" inputmode="numeric"></div>
     </div>
-    <label class="lb" for="rfCard">Cardápio <small>(opcional)</small></label><input class="field" id="rfCard" maxlength="200" placeholder="Ex.: Cachorro-quente e suco" autocomplete="off">
-    <div class="lb">Equipe nesta refeição <small>(cada um marca só a própria presença)</small></div>
+    <label class="lb" for="rfCard" id="rfCardLb">Cardápio <small>(opcional)</small></label><input class="field" id="rfCard" maxlength="200" placeholder="Ex.: Cachorro-quente e suco" autocomplete="off">
+    <div class="lb">Equipe neste horário <small>(cada um marca só a própria presença)</small></div>
     <div class="chips" id="rfEquipe"></div>
-    <div class="lb">Voluntários escalados <small>(quem se ofereceu para esta refeição)</small></div>
+    <div class="lb">Voluntários escalados <small>(quem se ofereceu para este horário)</small></div>
     <div class="chips" id="rfVols"></div>
     <div class="row" style="margin-top:14px">
       <button class="btn dark" id="rfSalvar" type="button">Salvar</button>
       <button class="btn" id="rfFechar" type="button">Fechar</button>
+      <button class="link red" id="rfExcluir" type="button" style="margin-left:auto">Excluir</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="nrModal">
+  <div class="sheet">
+    <h3>Nova refeição ou turno de limpeza</h3>
+    <label class="lb" for="nrDia">Dia</label><select class="field" id="nrDia"></select>
+    <label class="lb" for="nrTipo">O quê</label><select class="field" id="nrTipo"></select>
+    <div class="row" style="margin-top:14px">
+      <button class="btn dark" id="nrCriar" type="button">Criar e preencher</button>
+      <button class="btn" id="nrFechar" type="button">Cancelar</button>
     </div>
   </div>
 </div>
@@ -634,7 +646,12 @@ const SB_URL = SB + '/rest/v1';
 const SB_KEY = 'sb_publishable_JuPHTEh530A0RGsn4CugKg_L-DaKIBm';
 const K = {sess:'vf8_sess', eu:'fc1_eu', cache:'fc1_cache', aba:'fc1_aba'};
 const INICIO = '2026-12-04';
-const TIPOS = {cafe:'Café da manhã', almoco:'Almoço', lanche:'Café da tarde', jantar:'Jantar', ceia:'Ceia'};
+const TIPOS = {cafe:'Café da manhã', almoco:'Almoço', lanche:'Café da tarde', jantar:'Jantar', ceia:'Ceia', limpeza:'Limpeza geral', banheiros:'Limpeza dos banheiros', locais:'Limpeza dos locais'};
+// além das refeições, há turnos de voluntários para limpeza (ficam na mesma tabela das refeições)
+const LIMPEZA = ['limpeza','banheiros','locais'];
+const ehLimp = r => LIMPEZA.includes(r?.tipo);
+const icRef = r => ehLimp(r) ? '🧹' : '🍽️';
+const detRef = r => r?.cardapio ? `${ehLimp(r)?'O que fazer':'Cardápio'}: ${r.cardapio}` : '';
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const FUNCOES = ['Cozinhar','Servir','Lavar louça / limpeza','Onde precisar'];
 
@@ -748,7 +765,7 @@ function render(){
 }
 
 /* ---------- resumo ---------- */
-function porDia(){ const m = {}; D.refeicoes.forEach(r=>(m[r.dia] ||= []).push(r)); return Object.entries(m).sort(([a],[b])=>a.localeCompare(b)); }
+function porDia(soRefeicoes){ const m = {}; D.refeicoes.filter(r=>!soRefeicoes || !ehLimp(r)).forEach(r=>(m[r.dia] ||= []).push(r)); return Object.entries(m).sort(([a],[b])=>a.localeCompare(b)); }
 function renderPainel(){
   const dias = Math.ceil((deISO(INICIO) - new Date())/86400000);
   $('#contagem').innerHTML = dias > 1 ? `Faltam <b>${dias}</b> dias` : dias === 1 ? '<b>É amanhã!</b>' : dias === 0 ? '<b>É hoje!</b>' : 'Evento realizado';
@@ -763,17 +780,17 @@ function renderPainel(){
   const avisoCozinha = restr.length ? `<div class="alerta"><b>⚠️ Atenção na cozinha e no cuidado:</b> ${restr.map(p=>`${esc(primeiroNome(p.nome))} — ${esc(p.alergias)}`).join(' · ')}</div>` : '';
   $('#refs').innerHTML = avisoCozinha + porDia().map(([dia, rs])=>`<div class="dia"><h4>${esc(diaTxt(dia))}</h4>${rs.map(r=>{
     const vs = volsDe(r.id), es = escDe(r.id), cheia = es.length >= (r.vagas||0), its = D.itens.filter(i=>(i.refeicoes||[]).includes(r.id));
-    return `<div class="ref"><div class="rh"><b>${TIPOS[r.tipo]}${r.hora?` · ${esc(r.hora)}`:''}</b><span class="tag ${cheia?'ok':'pend'}">${es.length}/${r.vagas||0} escalados</span></div>
-      ${r.cardapio?`<div class="card-txt">🍽️ ${esc(r.cardapio)}</div>`:''}
+    return `<div class="ref"><div class="rh"><b>${icRef(r)} ${TIPOS[r.tipo]}${r.hora?` · ${esc(r.hora)}`:''}</b><span class="tag ${cheia?'ok':'pend'}">${es.length}/${r.vagas||0} escalados</span></div>
+      ${r.cardapio?`<div class="card-txt">${ehLimp(r)?'🧹 ':'🍽️ '}${esc(r.cardapio)}</div>`:''}
       <div class="bar ${cheia?'cheia':''}"><i style="width:${Math.min(100, (r.vagas? es.length/r.vagas*100 : 0))}%"></i></div>
       ${es.length?`<div class="vlist">${es.map(v=>`<span>✓ ${esc(v.nome)}${v.funcao?` · <small>${esc(v.funcao)}</small>`:''}</span>`).join('')}</div>`:''}
       <div class="hint" style="margin-top:6px">${vs.length ? `${vs.length} ${vs.length>1?'pessoas podem':'pessoa pode'} ajudar${vs.length>es.length?` (${vs.length-es.length} ainda não escalada${vs.length-es.length>1?'s':''})`:''}` : 'Ninguém se ofereceu ainda.'}</div>
       ${its.length?`<div class="hint" style="margin-top:8px">Para esta refeição: ${its.map(i=>{ const f = i.meta ? Math.max(0, i.meta - doadoDe(i.id)) : null; return `${esc(i.nome)}${f===0?' ✅':f!=null?` (faltam ${fmtN(f)} ${esc(i.unidade)})`:''}`; }).join(' · ')}</div>`:''}</div>`; }).join('')}</div>`).join('') || '<p class="vazio">Nenhuma refeição cadastrada.</p>';
 }
 $('#zapBtn').onclick = async ()=>{
-  const linhas = ['*FLOW CAMP 2026* 🔥', '4 a 6 de dezembro', ''];
+  const linhas = [`*FLOW CAMP ${INICIO.slice(0,4)}* 🔥`, ''];
   const faltaVol = D.refeicoes.filter(r=>volsDe(r.id).length < (r.vagas||0));   // ainda não tem gente suficiente se oferecendo
-  if(faltaVol.length){ linhas.push('*Precisamos de voluntários nas refeições:*'); faltaVol.forEach(r=>linhas.push(`• ${TIPOS[r.tipo]} de ${diaTxt(r.dia).toLowerCase()} — faltam ${(r.vagas||0) - volsDe(r.id).length}`)); linhas.push(''); }
+  if(faltaVol.length){ linhas.push('*Precisamos de voluntários:*'); faltaVol.forEach(r=>linhas.push(`• ${TIPOS[r.tipo]} de ${diaTxt(r.dia).toLowerCase()} — faltam ${(r.vagas||0) - volsDe(r.id).length}`)); linhas.push(''); }
   const faltaIt = D.itens.filter(i=>!i.meta || doadoDe(i.id) < i.meta);
   if(faltaIt.length){ linhas.push('*Doações que ainda precisamos:*'); faltaIt.forEach(i=>linhas.push(`• ${i.nome}${i.meta?` — faltam ${fmtN(i.meta - doadoDe(i.id))} ${i.unidade}`:''}`)); linhas.push(''); }
   linhas.push('Quer ajudar? Fale com a gente! 🙌');
@@ -981,7 +998,7 @@ function renderVoluntarios(){
           <div class="a">${eu.admin ? `<button class="btn sm ${v.escalado?'ok':''}" data-escalar="${v.id}" type="button">${v.escalado?'✓ Escalado':'Escalar'}</button><button class="link red" data-vdel="${v.id}" type="button" aria-label="Apagar">✕</button>` : (v.escalado?'<span class="tag ok">escalado</span>':'')}</div></div>`).join('') : '<div class="hint" style="margin-top:6px">Ninguém se ofereceu ainda.</div>'}
         <button class="link" data-vadd="${r.id}" type="button" style="margin-top:4px">+ Adicionar quem pode</button></div>`; }).join('')}</div>`).join('');
     $$('[data-escalar]').forEach(b=>b.onclick=async ()=>{ const v = D.voluntarios.find(x=>x.id===b.dataset.escalar), r = refDe(v.refeicao_id);
-      if(!v.escalado && escDe(r.id).length >= (r.vagas||0) && !(await perguntar('Refeição já completa', `${TIPOS[r.tipo]} de ${diaTxt(r.dia).toLowerCase()} já tem ${r.vagas} escalados. Escalar ${v.nome} mesmo assim?`, {sim:'Escalar'}))) return;
+      if(!v.escalado && escDe(r.id).length >= (r.vagas||0) && !(await perguntar('Horário já completo', `${TIPOS[r.tipo]} de ${diaTxt(r.dia).toLowerCase()} já tem ${r.vagas} escalados. Escalar ${v.nome} mesmo assim?`, {sim:'Escalar'}))) return;
       try{ await sb('/fc_voluntarios?id=eq.'+v.id, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify({escalado:!v.escalado, avisado:false})}); await carregarTudo(); const y = scrollY; render(); scrollTo(0,y); }
       catch(e){ toast('Não salvou: '+e.message,'var(--danger)'); } });
   }
@@ -1011,7 +1028,7 @@ $('#dNome').addEventListener('change', ()=>{ const n = semAcento(limpa($('#dNome
   const t = [...D.doacoes.map(d=>({nome:d.doador, telefone:d.telefone})), ...D.voluntarios].find(x=>semAcento(x.nome)===n && x.telefone); if(t) $('#dTel').value = t.telefone; });
 $('#vSalvar').onclick = async ()=>{
   const nome = limpa($('#vNome').value); if(!nome){ toast('Escreva o nome','var(--danger)'); $('#vNome').focus(); return; }
-  if(!vSel.size){ toast('Marque pelo menos uma refeição','var(--danger)'); return; }
+  if(!vSel.size){ toast('Marque pelo menos um horário','var(--danger)'); return; }
   const ja = [...vSel].filter(rid=>volsDe(rid).some(v=>semAcento(v.nome)===semAcento(nome)));
   const novos = [...vSel].filter(rid=>!ja.includes(rid));
   if(!novos.length){ toast(`${nome} já está nessas refeições`,'var(--danger)'); return; }
@@ -1026,7 +1043,7 @@ $('#vSalvar').onclick = async ()=>{
 /* ---------- o que precisamos + refeições ---------- */
 let itEdit = null, itRefs = new Set();
 function desenharItRefs(){
-  $('#iRef').innerHTML = porDia().map(([dia, rs])=>`<div class="lb" style="margin-top:6px">${esc(diaTxt(dia))}</div><div class="chips">${rs.map(r=>`<button type="button" class="chipsel ${itRefs.has(r.id)?'on':''}" data-ir="${r.id}">${TIPOS[r.tipo]}</button>`).join('')}</div>`).join('');
+  $('#iRef').innerHTML = porDia(true).map(([dia, rs])=>`<div class="lb" style="margin-top:6px">${esc(diaTxt(dia))}</div><div class="chips">${rs.map(r=>`<button type="button" class="chipsel ${itRefs.has(r.id)?'on':''}" data-ir="${r.id}">${TIPOS[r.tipo]}</button>`).join('')}</div>`).join('');
   $$('[data-ir]').forEach(b=>b.onclick=()=>{ itRefs.has(b.dataset.ir) ? itRefs.delete(b.dataset.ir) : itRefs.add(b.dataset.ir); desenharItRefs(); });
 }
 function renderLista(){
@@ -1038,7 +1055,7 @@ function renderLista(){
     || `<p class="vazio">${eu.admin ? 'A lista ainda está vazia. Use “+ Item na lista” para dizer o que precisa.' : 'Os administradores ainda vão montar a lista.'}</p>`;
   $$('[data-iedit]').forEach(b=>b.onclick=()=>abrirItem(b.dataset.iedit));
   if(eu.admin){
-    $('#refEdit').innerHTML = D.refeicoes.map(r=>`<div class="nec" data-ref="${r.id}"><b>${esc(refNome(r))}</b>
+    $('#refEdit').innerHTML = D.refeicoes.filter(r=>!ehLimp(r)).map(r=>`<div class="nec" data-ref="${r.id}"><b>${esc(refNome(r))}</b>
       <div class="grid2"><div><label class="lb">Horário</label><input class="field" data-rh value="${esc(r.hora||'')}"></div><div><label class="lb">Vagas de voluntários</label><input class="field" data-rv type="number" min="0" value="${r.vagas??0}"></div></div>
       <label class="lb">Cardápio</label><input class="field" data-rc value="${esc(r.cardapio||'')}" placeholder="Ex.: Cachorro-quente e suco">
       <button class="btn sm dark" data-rsalvar type="button" style="margin-top:8px">Salvar</button></div>`).join('');
@@ -1156,7 +1173,7 @@ function pessoasDisp(){
 }
 function itensDoDia(dia){
   const prog = (D.programacao||[]).filter(x=>x.dia===dia).map(x=>({...x, ini:hhmm(x.inicio), tipo:'prog'}));
-  const refs = D.refeicoes.filter(r=>r.dia===dia).map(r=>({id:r.id, ini:horaRef(r.hora), fim:horaRef(r.hora_fim), cheg:horaRef(r.hora_chegada), atividade:TIPOS[r.tipo]||r.tipo, obs:r.cardapio?`Cardápio: ${r.cardapio}`:'', pessoas:[...(r.equipe||[]), ...escDe(r.id).map(v=>limpa(v.nome))], verdes:new Set((r.equipe||[]).map(n=>n.toLowerCase())), tipo:'ref', vagas:r.vagas}));
+  const refs = D.refeicoes.filter(r=>r.dia===dia).map(r=>({id:r.id, ini:horaRef(r.hora), fim:horaRef(r.hora_fim), cheg:horaRef(r.hora_chegada), atividade:TIPOS[r.tipo]||r.tipo, ic:icRef(r), obs:detRef(r), pessoas:[...(r.equipe||[]), ...escDe(r.id).map(v=>limpa(v.nome))], verdes:new Set((r.equipe||[]).map(n=>n.toLowerCase())), tipo:'ref', vagas:r.vagas}));
   return [...prog, ...refs].sort((a,b)=>(a.ini||'99').localeCompare(b.ini||'99') || (a.tipo==='ref')-(b.tipo==='ref'));
 }
 function renderProgramacao(){
@@ -1164,9 +1181,9 @@ function renderProgramacao(){
   $('#pgDias').innerHTML = DIAS_EVT.map(d=>`<button type="button" class="chipsel ${d===pgDiaSel?'on':''}" data-pgd="${d}">${diaTxt(d)}</button>`).join('');
   $$('#pgDias [data-pgd]').forEach(b=>b.onclick=()=>{ pgDiaSel = b.dataset.pgd; renderProgramacao(); });
   const l = itensDoDia(pgDiaSel), agoraH = new Date().toTimeString().slice(0,5), ehHoje = hojeISO()===pgDiaSel;
-  const progDia = l.filter(x=>x.tipo==='prog');
-  $('#pgDica').textContent = eu.admin ? '🍽️ As refeições entram sozinhas. Toque numa refeição para colocar o horário, o cardápio, as vagas e quem vai ajudar (equipe em verde, voluntários em amarelo).'
-    : '🍽️ As refeições entram sozinhas, com quem foi escalado na aba Voluntários. O horário delas é definido pelos administradores.';
+  const progDia = l.filter(x=>x.tipo==='prog'); $('#pgNovoRf').hidden = !eu.admin;
+  $('#pgDica').textContent = eu.admin ? '🍽️🧹 As refeições e os turnos de limpeza entram sozinhos. Toque num deles para colocar o horário, o que fazer, as vagas e quem vai ajudar (equipe em verde, voluntários em amarelo). Use “+ Refeição / limpeza” para criar um novo.'
+    : '🍽️🧹 As refeições e os turnos de limpeza entram sozinhos, com quem foi escalado na aba Voluntários. O horário deles é definido pelos administradores.';
   $('#pgConta').textContent = `${(D.programacao||[]).length} ${(D.programacao||[]).length===1?'horário':'horários'} nos 3 dias`;
   const atual = ehHoje ? l.filter(x=>x.ini).reverse().find(x=>x.ini<=agoraH && (!x.fim || hhmm(x.fim)>agoraH)) : null;
   $('#pgLista').innerHTML = l.map(x=>{
@@ -1174,7 +1191,7 @@ function renderProgramacao(){
       || (x.tipo==='ref' ? (x.vagas ? '<span class="tag vazio">ninguém escalado ainda</span>' : '') : '<span class="tag vazio">ninguém definido</span>');
     return `<div class="pg ${x.tipo==='ref'&&!eu.admin?'pgref':''} ${x.tipo==='ref'?'ehref':''} ${x===atual?'agora':''}" ${x.tipo==='prog'?`data-pged="${x.id}"`:eu.admin?`data-pgrf="${x.id}"`:''}>
       <div class="h">${x.ini || '—'}${x.fim?`<small>até ${hhmm(x.fim)}</small>`:''}${x===atual?'<small style="color:var(--ok)">● agora</small>':''}</div>
-      <div class="t"><b>${x.tipo==='ref'?'🍽️ ':''}${esc(x.atividade)}</b>${x.local?`<div>📍 ${esc(x.local)}</div>`:''}${x.cheg?`<div>🙋 Voluntários chegam às ${x.cheg}</div>`:''}${x.obs?(x.tipo==='prog'?`<ul class="tops">${topicos(x.obs).map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:`<div>📝 ${esc(x.obs)}</div>`):''}${x.tipo==='ref'&&!x.ini?`<div style="color:var(--accent)">${eu.admin?'⏰ Toque para colocar o horário':'Horário ainda não definido'}</div>`:''}
+      <div class="t"><b>${x.tipo==='ref'?x.ic+' ':''}${esc(x.atividade)}</b>${x.local?`<div>📍 ${esc(x.local)}</div>`:''}${x.cheg?`<div>🙋 Voluntários chegam às ${x.cheg}</div>`:''}${x.obs?(x.tipo==='prog'?`<ul class="tops">${topicos(x.obs).map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:`<div>📝 ${esc(x.obs)}</div>`):''}${x.tipo==='ref'&&!x.ini?`<div style="color:var(--accent)">${eu.admin?'⏰ Toque para colocar o horário':'Horário ainda não definido'}</div>`:''}
       ${ppl?`<div class="pp">${ppl}</div>`:''}${eu.nome && !ehSempre(eu.nome)?(()=>{ const vou = (x.pessoas||[]).some(n=>n.toLowerCase()===eu.nome.toLowerCase()) && verdes.has(eu.nome.toLowerCase());
         return `<button type="button" class="pres ${vou?'on':''}" data-pres="${x.tipo}|${x.id}" aria-pressed="${vou}">${vou?'✓ Vou estar':'✋ Vou estar'}</button>`; })():''}</div></div>`; }).join('')
     || '<p class="vazio">Nada neste dia ainda. Use “+ Adicionar horário”.</p>';
@@ -1188,18 +1205,33 @@ document.addEventListener('click', async e=>{ const b = e.target.closest('[data-
   catch(err){ alvo[campo] = antes; renderProgramacao(); toast('Não salvou: '+err.message,'var(--danger)'); }
 }, true);
 const TEM_CHEGADA = ['cafe','lanche','almoco','jantar'];
+function abrirRf(id){ const el = document.createElement('div'); el.dataset.pgrf = id; document.body.appendChild(el); el.click(); el.remove(); }
+$('#pgNovoRf').onclick = ()=>{ $('#nrDia').innerHTML = DIAS_EVT.map(d=>`<option value="${d}" ${d===pgDiaSel?'selected':''}>${esc(diaTxt(d))}</option>`).join('');
+  $('#nrTipo').innerHTML = `<optgroup label="Refeições">${Object.keys(TIPOS).filter(t=>!LIMPEZA.includes(t)).map(t=>`<option value="${t}">🍽️ ${TIPOS[t]}</option>`).join('')}</optgroup><optgroup label="Limpeza">${LIMPEZA.map(t=>`<option value="${t}">🧹 ${TIPOS[t]}</option>`).join('')}</optgroup>`;
+  abrir('#nrModal'); };
+$('#nrFechar').onclick = ()=>fechar('#nrModal');
+$('#nrCriar').onclick = async ()=>{ const dia = $('#nrDia').value, tipo = $('#nrTipo').value, b = $('#nrCriar'); b.disabled = true;
+  const id = `${dia}-${tipo}-${Math.random().toString(36).slice(2,6)}`, ordem = Math.max(0, ...D.refeicoes.map(r=>r.ordem||0)) + 1;
+  try{ await sb('/fc_refeicoes', {method:'POST', headers:{Prefer:'return=minimal'}, body:JSON.stringify({id, dia, tipo, ordem, vagas:ehLimp({tipo}) ? 2 : 4, equipe:[]})});
+    await carregarTudo(); fechar('#nrModal'); pgDiaSel = dia; renderProgramacao(); abrirRf(id); }
+  catch(e){ toast('Não criou: '+e.message,'var(--danger)'); } finally{ b.disabled = false; } };
+$('#rfExcluir').onclick = async ()=>{ const r = refDe(rfEdit); if(!r) return; const n = volsDe(r.id).length;
+  if(n){ toast(`Tem ${n} voluntário${n>1?'s':''} nesse horário. Tire-os na aba Voluntários antes de excluir.`,'var(--danger)'); return; }
+  if(!(await perguntar('Excluir?', `${TIPOS[r.tipo]} de ${diaTxt(r.dia).toLowerCase()} vai sair da programação e do formulário de ajuda.`, {sim:'Excluir', perigo:true}))) return;
+  try{ await sb('/fc_refeicoes?id=eq.'+r.id, {method:'DELETE'}); await carregarTudo(); fechar('#rfModal'); renderProgramacao(); toast('Excluído'); }
+  catch(e){ toast('Não excluiu: '+e.message,'var(--danger)'); } };
 let rfEdit = null, rfEq = new Set(), rfEsc = new Map();
 function desenharRf(){
   const r = refDe(rfEdit), eq = pessoasDisp().equipe, extras = [...rfEq].filter(n=>!eq.includes(n));
   $('#rfEquipe').innerHTML = [...eq, ...extras].map(n=>`<button type="button" class="chipsel ${rfEq.has(n)?'on':''} ${eq.includes(n)&&!ehEu(n)?'trava':''}" data-rfe="${esc(n)}">${esc(nomeBonito(n))}${eq.includes(n)?'':' (sem acesso)'}</button>`).join('') || '<p class="hint">Ninguém com acesso ainda.</p>';
   const vs = volsDe(rfEdit);
-  $('#rfVols').innerHTML = vs.map(v=>`<button type="button" class="chipsel vsel ${rfEsc.get(v.id)?'on':''}" data-rfv="${v.id}">${esc(nomeBonito(v.nome))}</button>`).join('') || '<p class="hint">Ninguém se ofereceu para esta refeição ainda.</p>';
+  $('#rfVols').innerHTML = vs.map(v=>`<button type="button" class="chipsel vsel ${rfEsc.get(v.id)?'on':''}" data-rfv="${v.id}">${esc(nomeBonito(v.nome))}</button>`).join('') || '<p class="hint">Ninguém se ofereceu para este horário ainda.</p>';
   $$('#rfEquipe [data-rfe]').forEach(b=>b.onclick=()=>{ const n = b.dataset.rfe; if(eq.includes(n) && !ehEu(n)){ toast(`${primeiroNome(n)} precisa marcar a própria presença`); return; } rfEq.has(n) ? rfEq.delete(n) : rfEq.add(n); desenharRf(); });
   $$('#rfVols [data-rfv]').forEach(b=>b.onclick=()=>{ rfEsc.set(b.dataset.rfv, !rfEsc.get(b.dataset.rfv)); desenharRf(); });
 }
 document.addEventListener('click', e=>{ const el = e.target.closest('[data-pgrf]'); if(!el || !eu.admin) return;
   const r = refDe(el.dataset.pgrf); if(!r) return; rfEdit = r.id;
-  $('#rfTit').textContent = `🍽️ ${refNome(r)}`; $('#rfHora').value = horaRef(r.hora)||''; $('#rfFim').value = horaRef(r.hora_fim)||''; $('#rfVagas').value = r.vagas??0; $('#rfCard').value = r.cardapio||'';
+  $('#rfTit').textContent = `${icRef(r)} ${refNome(r)}`; $('#rfCardLb').innerHTML = ehLimp(r) ? 'O que fazer / onde <small>(opcional)</small>' : 'Cardápio <small>(opcional)</small>'; $('#rfCard').placeholder = ehLimp(r) ? 'Ex.: banheiros do fundo e salão principal' : 'Ex.: Cachorro-quente e suco'; $('#rfExcluir').hidden = !eu.admin; $('#rfHora').value = horaRef(r.hora)||''; $('#rfFim').value = horaRef(r.hora_fim)||''; $('#rfVagas').value = r.vagas??0; $('#rfCard').value = r.cardapio||'';
   $('#rfChegBox').hidden = !TEM_CHEGADA.includes(r.tipo); $('#rfCheg').value = horaRef(r.hora_chegada)||'';
   rfEq = new Set(r.equipe||[]); rfEsc = new Map(volsDe(r.id).map(v=>[v.id, !!v.escalado])); desenharRf();
   abrir('#rfModal'); setTimeout(()=>$('#rfHora').focus(), 60); });
@@ -1212,7 +1244,7 @@ $('#rfSalvar').onclick = async ()=>{ const ini = $('#rfHora').value, fim = $('#r
   const b = $('#rfSalvar'); b.disabled = true;
   try{ await sb('/fc_refeicoes?id=eq.'+rfEdit, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify({hora:ini||null, hora_fim:fim||null, ...($('#rfChegBox').hidden ? {} : {hora_chegada:cheg}), vagas:Math.max(0, parseInt($('#rfVagas').value,10)||0), cardapio:limpa($('#rfCard').value)||null, equipe:[...rfEq]})});
     for(const v of volsDe(rfEdit)){ const novo = !!rfEsc.get(v.id); if(novo !== !!v.escalado) await sb('/fc_voluntarios?id=eq.'+v.id, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify({escalado:novo, ...(novo?{}:{avisado:false})})}); }
-    await carregarTudo(); fechar('#rfModal'); renderProgramacao(); toast('Refeição salva'); }
+    await carregarTudo(); fechar('#rfModal'); renderProgramacao(); toast('Salvo'); }
   catch(e){ toast('Não salvou: '+e.message,'var(--danger)'); } finally{ b.disabled = false; } };
 function desenharPgPessoas(){
   const {equipe, vols} = pessoasDisp(), q = semAcento($('#pgBusca').value);
@@ -1309,16 +1341,16 @@ const NOMES_DIA = {'2026-12-04':'Sexta-feira, 4 de dezembro','2026-12-05':'Sába
 $('#pgPdfVol').onclick = async ()=>{ const b = $('#pgPdfVol'); b.disabled = true; const tx = b.textContent; b.textContent = 'Gerando…';
   try{
     await carregarJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
-    const refs = D.refeicoes.filter(r=>TEM_CHEGADA.includes(r.tipo)).sort((a,b)=>a.dia.localeCompare(b.dia) || (horaRef(a.hora)||'99').localeCompare(horaRef(b.hora)||'99'));
+    const refs = D.refeicoes.filter(r=>TEM_CHEGADA.includes(r.tipo) || ehLimp(r)).sort((a,b)=>a.dia.localeCompare(b.dia) || (horaRef(a.hora)||'99').localeCompare(horaRef(b.hora)||'99'));
     const pdf = new window.jspdf.jsPDF({unit:'pt', format:'a4'});
     const W = 595.28, H = 841.89, M = 36, verde = [44,80,22], lar = [232,102,31], cinza = [100,110,92];
-    const cols = [{t:'Refeição e cardápio', w:190}, {t:'Chegada', w:56}, {t:'Servir', w:52}, {t:'Voluntários', w:W-2*M-298}];
+    const cols = [{t:'Refeição / limpeza', w:190}, {t:'Chegada', w:56}, {t:'Início', w:52}, {t:'Voluntários', w:W-2*M-298}];
     let y = M, pag = 1, diaAtual = '';
     const rodape = ()=>{ pdf.setFont('helvetica','normal'); pdf.setFontSize(8); pdf.setTextColor(...cinza); pdf.text(`Página ${pag}`, W-M, H-18, {align:'right'}); };
     const cabTab = ()=>{ pdf.setFillColor(...verde); pdf.rect(M, y, W-2*M, 20, 'F'); pdf.setFont('helvetica','bold'); pdf.setFontSize(9.5); pdf.setTextColor(255,255,255);
       let x = M; cols.forEach(c=>{ pdf.text(c.t, x+6, y+13.5); x += c.w; }); y += 20; };
-    pdf.setFont('helvetica','bold'); pdf.setFontSize(17); pdf.setTextColor(...verde); pdf.text('Flow Camp 2026 - Voluntários das refeições', M, y+14); y += 28;
-    pdf.setFont('helvetica','normal'); pdf.setFontSize(9.5); pdf.setTextColor(...cinza); pdf.text(`Chegada = horário em que os voluntários precisam estar na cozinha · gerado em ${new Date().toLocaleDateString('pt-BR')}`, M, y); y += 14;
+    pdf.setFont('helvetica','bold'); pdf.setFontSize(17); pdf.setTextColor(...verde); pdf.text(`Flow Camp ${INICIO.slice(0,4)} - Voluntários`, M, y+14); y += 28;
+    pdf.setFont('helvetica','normal'); pdf.setFontSize(9.5); pdf.setTextColor(...cinza); pdf.text(`Chegada = horário em que os voluntários precisam estar no local · gerado em ${new Date().toLocaleDateString('pt-BR')}`, M, y); y += 14;
     refs.forEach((r, i)=>{
       if(r.dia !== diaAtual){ diaAtual = r.dia; if(y + 70 > H - 30){ rodape(); pdf.addPage(); pag++; y = M; }
         y += 10; pdf.setFont('helvetica','bold'); pdf.setFontSize(12); pdf.setTextColor(...lar); pdf.text(pdfTxt(NOMES_DIA[r.dia]||diaTxt(r.dia)), M, y+10); y += 16; cabTab(); }
@@ -1422,7 +1454,7 @@ function arqHtml(d, ano){
   const dias = [...new Set(R.map(r=>r.dia).concat(G.map(g=>g.dia)).filter(Boolean))].sort();
   const prog = dias.map(dd=>{ const it = G.filter(g=>g.dia===dd).map(g=>({h:g.inicio||'', html:`<b>${esc(g.inicio||'')}${g.fim?'–'+esc(g.fim):''}</b> ${esc(g.atividade||'')}${g.local?` <span class="hint">· ${esc(g.local)}</span>`:''}${g.obs?`<div class="hint" style="white-space:pre-line">${esc(g.obs)}</div>`:''}`}))
       .concat(R.filter(r=>r.dia===dd).map(r=>{ const vs = V.filter(v=>v.refeicao_id===r.id && v.escalado!==false).map(v=>v.nome);
-        return {h:r.hora||'', html:`<b>${esc(r.hora||'')}${r.hora_fim?'–'+esc(r.hora_fim):''}</b> 🍽️ ${esc(TIPOS[r.tipo]||r.tipo)}${r.hora_chegada?` <span class="hint">· voluntários às ${esc(r.hora_chegada)}</span>`:''}${r.cardapio?`<div>Cardápio: ${esc(r.cardapio)}</div>`:''}${(r.equipe||[]).length?`<div class="hint">Equipe: ${esc(r.equipe.join(', '))}</div>`:''}${vs.length?`<div class="hint">Voluntários: ${esc(vs.join(', '))}</div>`:''}`}; }))
+        return {h:r.hora||'', html:`<b>${esc(r.hora||'')}${r.hora_fim?'–'+esc(r.hora_fim):''}</b> ${icRef(r)} ${esc(TIPOS[r.tipo]||r.tipo)}${r.hora_chegada?` <span class="hint">· voluntários às ${esc(r.hora_chegada)}</span>`:''}${r.cardapio?`<div>${esc(detRef(r))}</div>`:''}${(r.equipe||[]).length?`<div class="hint">Equipe: ${esc(r.equipe.join(', '))}</div>`:''}${vs.length?`<div class="hint">Voluntários: ${esc(vs.join(', '))}</div>`:''}`}; }))
       .sort((a,b)=>String(a.h).padStart(5,'0').localeCompare(String(b.h).padStart(5,'0')));
     return `<h4>${DIAS[deISO(dd).getDay()]}, ${dataBR(dd).slice(0,5)}</h4>${it.map(x=>`<div class="lin">${x.html}</div>`).join('')}`; }).join('');
   const doac = I.map(i=>{ const ds = DO.filter(x=>x.item_id===i.id); const tot = ds.reduce((a,x)=>a+(+x.quantidade||0),0);
