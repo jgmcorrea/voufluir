@@ -196,6 +196,22 @@ a.btn{text-decoration:none;display:inline-block}
 
 .alerta{background:#fff3e8;border:1.5px solid #f2b37f;color:#7a3a0a;border-radius:14px;padding:10px 14px;margin-bottom:12px;font-size:14.5px;line-height:1.5}
 .tag.alerg{background:#fde3d6;color:#9b3510}
+.arq-ed{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line,#e5e5e5);border-radius:14px;padding:12px;margin-top:8px;cursor:pointer;background:#fff}
+.arq-ed.on{border-color:var(--brand,#537b00);box-shadow:0 0 0 2px #537b0022}
+details.arq{border:1px solid var(--line,#e5e5e5);border-radius:14px;background:#fff;margin-top:10px}
+details.arq>summary{padding:12px 14px;cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:8px}
+details.arq>summary::-webkit-details-marker{display:none}
+details.arq>summary::after{content:'▾';color:var(--muted)}
+details.arq[open]>summary::after{content:'▴'}
+details.arq .in{padding:0 14px 14px}
+.arq table{width:100%;border-collapse:collapse;font-size:13px}
+.arq th,.arq td{text-align:left;padding:6px 6px;border-bottom:1px solid #eee;vertical-align:top}
+.arq th{font-size:12px;color:var(--muted);font-weight:700}
+.arq .tbl{overflow-x:auto}
+.arq h4{margin:12px 0 4px}
+.arq .lin{padding:6px 0;border-bottom:1px dashed #e5e5e5;font-size:14px}
+.arq .kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.arq .kp div{background:#f6f8f1;border-radius:10px;padding:8px 10px}.arq .kp b{display:block;font-size:20px}
 </style>
 </head>
 <body>
@@ -217,6 +233,7 @@ a.btn{text-decoration:none;display:inline-block}
     <button data-v="checklist" type="button">Checklist</button>
     <button data-v="programacao" type="button">Programação</button>
     <button data-v="recados" type="button">Recados</button>
+    <button data-v="arquivo" type="button">Arquivo</button>
     <button data-v="acessos" type="button" id="navAcessos" hidden>Acessos</button>
   </nav>
 </header>
@@ -353,6 +370,16 @@ a.btn{text-decoration:none;display:inline-block}
       <button class="btn dark" id="rcNovo" type="button" style="margin-bottom:6px">+ Guardar recado</button>
       <div id="rcLista"></div>
     </div>
+  </section>
+
+  <!-- ARQUIVO -->
+  <section class="view" id="v-arquivo">
+    <div class="card">
+      <h3 style="margin:0">Arquivo das edições</h3>
+      <p class="hint" style="margin:4px 0 8px">Tudo o que aconteceu em cada Flow Camp fica guardado aqui: participantes, check-in, programação, refeições, doações, voluntários, checklist e recados. Só leitura.</p>
+      <div id="arqLista"></div>
+    </div>
+    <div id="arqEdicao"></div>
   </section>
 
   <!-- ACESSOS -->
@@ -716,7 +743,7 @@ function irPara(v){
 }
 $$('nav button').forEach(b=>b.onclick=()=>irPara(b.dataset.v));
 function render(){
-  ({painel:renderPainel, participantes:renderParticipantes, checkin:renderCheckin, doacoes:renderDoacoes, voluntarios:renderVoluntarios, lista:renderLista, checklist:renderChecklist, programacao:renderProgramacao, recados:renderRecados, acessos:renderAcessos}[vista]||renderPainel)();
+  ({painel:renderPainel, participantes:renderParticipantes, checkin:renderCheckin, arquivo:renderArquivo, doacoes:renderDoacoes, voluntarios:renderVoluntarios, lista:renderLista, checklist:renderChecklist, programacao:renderProgramacao, recados:renderRecados, acessos:renderAcessos}[vista]||renderPainel)();
   $('#dlNomes').innerHTML = [...new Set([...D.doacoes.map(d=>d.doador), ...D.voluntarios.map(v=>v.nome)])].sort().map(n=>`<option value="${esc(n)}">`).join('');
 }
 
@@ -1368,6 +1395,64 @@ $('#paPdf').onclick = async ()=>{ const b = $('#paPdf'); b.disabled = true; cons
 /* ---------- recados enviados nos grupos ---------- */
 const zap = t => esc(t).replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/(^|\s)_([^_\n]+)_(?=\s|$)/g,'$1<i>$2</i>').replace(/~([^~\n]+)~/g,'<s>$1</s>');
 let rcEdit = null, rcAbertos = new Set();
+/* ---------- arquivo das edições ---------- */
+let ARQ = null, arqAberto = null; const arqCache = {};
+async function renderArquivo(){
+  if(!ARQ){ $('#arqLista').innerHTML = '<p class="vazio">Carregando…</p>';
+    try{ ARQ = await sb('/fc_arquivo?select=ano,titulo,arquivado_em,arquivado_por&order=ano.desc'); }catch(e){ $('#arqLista').innerHTML = '<p class="vazio">Não consegui carregar o arquivo.</p>'; return; } }
+  $('#arqLista').innerHTML = ARQ.map(a=>`<div class="arq-ed ${arqAberto===a.ano?'on':''}" data-arq="${a.ano}"><div><b>${esc(a.titulo)}</b><div class="hint">Arquivado em ${dataBR(a.arquivado_em)}${a.arquivado_por?' por '+esc(a.arquivado_por):''}</div></div><span class="btn sm">${arqAberto===a.ano?'Fechar':'Abrir'}</span></div>`).join('') || '<p class="vazio">Nenhuma edição arquivada ainda.</p>';
+  if(arqAberto==null){ $('#arqEdicao').innerHTML = ''; return; }
+  if(!arqCache[arqAberto]){ $('#arqEdicao').innerHTML = '<p class="vazio">Carregando…</p>';
+    try{ arqCache[arqAberto] = (await sb('/fc_arquivo?select=dados&ano=eq.'+arqAberto))[0].dados; }catch(e){ $('#arqEdicao').innerHTML = '<p class="vazio">Não consegui abrir essa edição.</p>'; return; } }
+  $('#arqEdicao').innerHTML = arqHtml(arqCache[arqAberto], arqAberto);
+}
+document.addEventListener('click', e=>{ const a = e.target.closest('[data-arq]'); if(a){ const n = +a.dataset.arq; arqAberto = arqAberto===n ? null : n; renderArquivo(); return; }
+  const c = e.target.closest('[data-arqcsv]'); if(c){ const [ano, sec] = c.dataset.arqcsv.split(':'); arqCsv(arqCache[ano], +ano, sec); } });
+function arqHtml(d, ano){
+  const P = d.participantes||[], CK = Object.fromEntries((d.checkin||[]).map(c=>[c.participante_id,c])), R = d.refeicoes||[], I = d.itens||[], DO = d.doacoes||[], V = d.voluntarios||[], G = d.programacao||[], T = d.tarefas||[], RC = d.recados||[];
+  const ini = (R.map(r=>r.dia).concat(G.map(g=>g.dia)).filter(Boolean).sort()[0]) || `${ano}-12-01`;
+  const idade = n => { if(!n) return ''; const a = deISO(n), e = deISO(ini); let i = e.getFullYear()-a.getFullYear(); if(e.getMonth()<a.getMonth() || (e.getMonth()===a.getMonth() && e.getDate()<a.getDate())) i--; return i; };
+  const sim = v => v ? '✓' : '—';
+  const sec = (t, n, corpo, csv) => `<details class="arq"><summary><span>${t}${n!=null?` <span class="hint">(${n})</span>`:''}</span></summary><div class="in">${csv?`<div style="margin-bottom:8px"><button class="btn sm" type="button" data-arqcsv="${ano}:${csv}">⬇️ Baixar planilha</button></div>`:''}${corpo}</div></details>`;
+  const tab = (cab, linhas) => `<div class="tbl"><table><tr>${cab.map(c=>`<th>${c}</th>`).join('')}</tr>${linhas.map(l=>`<tr>${l.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  const ent = DO.filter(x=>x.status==='entregue').length;
+  const resumo = `<div class="kp">${[[P.length,'participantes'],[P.filter(p=>p.pago).length,'inscrições pagas'],[P.filter(p=>CK[p.id]?.chegou).length,'fizeram check-in'],[P.filter(p=>CK[p.id]?.autorizacao).length,'autorizações'],[DO.length,'doações registradas'],[V.length,'voluntários'],[`${T.filter(t=>t.feito).length}/${T.length}`,'tarefas feitas'],[RC.length,'recados']].map(([b,t])=>`<div><b>${b}</b>${t}</div>`).join('')}</div>`;
+  const parts = tab(['Nome','Idade','Responsável','Telefones','Alergia / restrição','Pago','Chegou','Autoriz.','Remédio / horários'],
+    P.map(p=>{ const c = CK[p.id]||{}; return [esc(nomeBonito(p.nome)), idade(p.nascimento), esc(p.responsavel||''), esc(p.telefones||''), esc(p.alergias||''), sim(p.pago), sim(c.chegou), sim(c.autorizacao), esc([c.remedio, c.horarios].filter(Boolean).join(' · '))]; }));
+  const dias = [...new Set(R.map(r=>r.dia).concat(G.map(g=>g.dia)).filter(Boolean))].sort();
+  const prog = dias.map(dd=>{ const it = G.filter(g=>g.dia===dd).map(g=>({h:g.inicio||'', html:`<b>${esc(g.inicio||'')}${g.fim?'–'+esc(g.fim):''}</b> ${esc(g.atividade||'')}${g.local?` <span class="hint">· ${esc(g.local)}</span>`:''}${g.obs?`<div class="hint" style="white-space:pre-line">${esc(g.obs)}</div>`:''}`}))
+      .concat(R.filter(r=>r.dia===dd).map(r=>{ const vs = V.filter(v=>v.refeicao_id===r.id && v.escalado!==false).map(v=>v.nome);
+        return {h:r.hora||'', html:`<b>${esc(r.hora||'')}${r.hora_fim?'–'+esc(r.hora_fim):''}</b> 🍽️ ${esc(TIPOS[r.tipo]||r.tipo)}${r.hora_chegada?` <span class="hint">· voluntários às ${esc(r.hora_chegada)}</span>`:''}${r.cardapio?`<div>Cardápio: ${esc(r.cardapio)}</div>`:''}${(r.equipe||[]).length?`<div class="hint">Equipe: ${esc(r.equipe.join(', '))}</div>`:''}${vs.length?`<div class="hint">Voluntários: ${esc(vs.join(', '))}</div>`:''}`}; }))
+      .sort((a,b)=>String(a.h).padStart(5,'0').localeCompare(String(b.h).padStart(5,'0')));
+    return `<h4>${DIAS[deISO(dd).getDay()]}, ${dataBR(dd).slice(0,5)}</h4>${it.map(x=>`<div class="lin">${x.html}</div>`).join('')}`; }).join('');
+  const doac = I.map(i=>{ const ds = DO.filter(x=>x.item_id===i.id); const tot = ds.reduce((a,x)=>a+(+x.quantidade||0),0);
+      return `<div class="lin"><b>${esc(i.nome)}</b> <span class="hint">— ${tot} de ${i.meta||'?'} ${esc(i.unidade||'')}${i.obs?' · '+esc(i.obs):''}</span>${ds.length?`<div class="hint">${ds.map(x=>`${esc(x.doador||'')} (${x.quantidade||''}${x.status==='entregue'?', entregue':''})`).join(' · ')}</div>`:''}</div>`; }).join('')
+    + (DO.filter(x=>!x.item_id).length ? `<h4>Outras doações</h4>${DO.filter(x=>!x.item_id).map(x=>`<div class="lin">${esc(x.doador||'')} — ${esc(x.descricao||'')}${x.dinheiro?` · R$ ${x.dinheiro}`:''}${x.status==='entregue'?' · entregue':''}</div>`).join('')}` : '');
+  const vols = tab(['Nome','Telefone','Refeição','Função'], V.map(v=>{ const r = R.find(x=>x.id===v.refeicao_id); return [esc(v.nome||''), esc(v.telefone||''), r ? `${esc(TIPOS[r.tipo]||r.tipo)} ${dataBR(r.dia).slice(0,5)}` : '', esc(v.funcao||'')]; }));
+  const tars = T.map(t=>`<div class="lin">${t.feito?'✅':'⬜'} ${esc(t.titulo)}${t.responsavel?` <span class="hint">· ${esc(t.responsavel)}</span>`:''}${t.prazo?` <span class="hint">· prazo ${dataBR(t.prazo)}</span>`:''}${t.obs?`<div class="hint">${esc(t.obs)}</div>`:''}</div>`).join('');
+  const recs = RC.map(r=>`<div class="lin"><b>${esc(r.titulo)}</b> <span class="hint">· ${esc(r.grupo||'')} ${r.enviado_em?dataBR(r.enviado_em):''}</span><div style="white-space:pre-line;margin-top:4px">${zap(r.texto||'')}</div>${r.anexo_url?`<div><a href="${esc(r.anexo_url)}" target="_blank" rel="noopener">📎 ${esc(r.anexo_nome||'Anexo')}</a></div>`:''}</div>`).join('');
+  return `<div class="card arq"><h3 style="margin:0 0 8px">Resumo</h3>${resumo}</div>`
+    + sec('👦 Participantes e check-in', P.length, parts, 'participantes')
+    + sec('🗓️ Programação e refeições', null, prog || '<p class="vazio">—</p>')
+    + sec('🎁 Doações', DO.length, doac || '<p class="vazio">—</p>', 'doacoes')
+    + sec('🙋 Voluntários', V.length, vols, 'voluntarios')
+    + sec('✅ Checklist', T.length, tars || '<p class="vazio">—</p>')
+    + sec('💬 Recados', RC.length, recs || '<p class="vazio">—</p>');
+}
+function arqCsv(d, ano, secao){
+  const CK = Object.fromEntries((d.checkin||[]).map(c=>[c.participante_id,c])), R = d.refeicoes||[], I = d.itens||[];
+  let cab, lin;
+  if(secao==='participantes'){ cab = ['Nome','Nascimento','Responsável','Telefones','Alergia / restrição','Pago','No grupo','Chegou','Autorização','Remédio','Horários'];
+    lin = (d.participantes||[]).map(p=>{ const c = CK[p.id]||{}; return [nomeBonito(p.nome), dataBR(p.nascimento), p.responsavel, p.telefones, p.alergias, p.pago?'sim':'não', p.no_grupo?'sim':'não', c.chegou?'sim':'não', c.autorizacao?'sim':'não', c.remedio, c.horarios]; }); }
+  if(secao==='doacoes'){ cab = ['Item','Quantidade','Unidade','Doador','Telefone','Situação','Descrição','Dinheiro'];
+    lin = (d.doacoes||[]).map(x=>{ const i = I.find(y=>y.id===x.item_id); return [i?.nome||'', x.quantidade, x.unidade||i?.unidade, x.doador, x.telefone, x.status, x.descricao, x.dinheiro]; }); }
+  if(secao==='voluntarios'){ cab = ['Nome','Telefone','Refeição','Dia','Função','Obs'];
+    lin = (d.voluntarios||[]).map(v=>{ const r = R.find(x=>x.id===v.refeicao_id); return [v.nome, v.telefone, r?(TIPOS[r.tipo]||r.tipo):'', r?dataBR(r.dia):'', v.funcao, v.obs]; }); }
+  const q = v => { v = v==null ? '' : String(v); return /[;"\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+  const txt = '﻿' + [cab, ...lin].map(l=>l.map(q).join(';')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'text/csv;charset=utf-8'})); a.download = `flowcamp-${ano}-${secao}.csv`; document.body.appendChild(a); a.click(); a.remove();
+}
+
 /* ---------- check-in ---------- */
 let ckFiltro = 'todos';
 const ckDe = id => (D.checkin||[]).find(c=>c.participante_id===id) || {participante_id:id};

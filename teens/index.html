@@ -155,6 +155,14 @@ label.lb,.lb{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .loginlogo b{font-family:'Black Ops One',sans-serif;font-weight:400;font-size:34px;color:var(--brand2)}
 .field:disabled{background:#f3f4f8;color:var(--muted)}
 
+.faixa-ano{background:#f6f3ff;border:1px solid #ddd3fb;border-radius:12px;padding:10px 12px;margin:8px 0 4px;font-size:14px}
+.faixa-ano .anos{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;align-items:center}
+.faixa-ano .anos button{border:1px solid #cfc3f5;background:#fff;border-radius:999px;padding:4px 12px;font-weight:600;cursor:pointer}
+.faixa-ano .anos button.on{background:#5b3fc4;border-color:#5b3fc4;color:#fff}
+.tag.ultimo{background:#fff1d6;color:#8a5a00;border:1px solid #f3cf86;font-weight:700}
+.tag.fora{background:#ffe3e3;color:#a12626}
+.tag.novo{background:#e3f1ff;color:#1d5fa8}
+.item.tn.ult{border-left:4px solid #f0b23e}
 </style>
 </head>
 <body>
@@ -208,6 +216,7 @@ label.lb,.lb{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
         <button class="btn dark" id="novoTeen" type="button">+ Cadastrar teen</button>
       </div>
       <label class="hint" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="teInativos" style="width:18px;height:18px"> Mostrar quem não participa mais</label>
+      <div class="faixa-ano" id="teFaixa"></div>
       <div id="teLista"></div>
     </div>
   </section>
@@ -773,13 +782,28 @@ $('#pgPdf').onclick = async ()=>{ const b = $('#pgPdf'); b.disabled = true; cons
   finally{ b.disabled = false; b.textContent = t; } };
 
 /* ---------- cadastro dos teens ---------- */
+/* Faixa de idade por ano: em um ano A participam os nascidos de A-16 até A-12 (2027 → 2011 a 2015).
+   Quem nasceu em A-16 está no último ano. Em dezembro o sistema já mostra o ano seguinte. */
+const ANO_PADRAO = (()=>{ const h = new Date(); return h.getFullYear() + (h.getMonth()===11 ? 1 : 0); })();
+let anoTurma = ANO_PADRAO;
+const faixaDe = (nasc, A=anoTurma) => { if(!nasc) return null; const y = +String(nasc).slice(0,4);
+  if(y < A-16) return 'passou'; if(y === A-16) return 'ultimo'; if(y > A-12) return 'cedo'; return 'ok'; };
+function renderFaixa(){ const T = (D.teens||[]).filter(t=>t.ativo), A = anoTurma;
+  const ult = T.filter(t=>faixaDe(t.nascimento)==='ultimo'), fora = T.filter(t=>faixaDe(t.nascimento)==='passou');
+  $('#teFaixa').innerHTML = `<div class="anos"><b>Turma de</b>${[A-1, A, A+1].filter(a=>a>=2026).map(a=>`<button type="button" data-ano="${a}" class="${a===A?'on':''}">${a}</button>`).join('')}</div>
+    <div>Em <b>${A}</b> participam os nascidos de <b>${A-16}</b> até <b>${A-12}</b>.</div>
+    <div style="margin-top:4px">⚠️ <b>Último ano em ${A}</b> (nascidos em ${A-16}): ${ult.length ? ult.map(t=>esc(t.nome)).join(', ') : 'ninguém'}.</div>
+    ${fora.length ? `<div style="margin-top:4px">🚫 <b>Já passaram da idade:</b> ${fora.map(t=>esc(t.nome)).join(', ')}.</div>` : ''}`; }
+document.addEventListener('click', e=>{ const b = e.target.closest('#teFaixa [data-ano]'); if(!b) return; anoTurma = +b.dataset.ano; renderTeens(); });
 function renderTeens(){
+  renderFaixa();
   const T = D.teens||[], q = semAcento($('#teBusca').value), inat = $('#teInativos').checked;
   const l = T.filter(t=>(inat || t.ativo) && (!q || semAcento([t.nome, t.pais, t.contatos].join(' ')).includes(q) || String(t.contatos||'').replace(/\D/g,'').includes(q.replace(/\D/g,'')||'#')));
   const ativos = T.filter(t=>t.ativo).length;
   $('#teConta').textContent = `${ativos} participando${T.length-ativos?` · ${T.length-ativos} não participa${T.length-ativos===1?'':'m'} mais`:''}`;
   $('#teLista').innerHTML = l.map(t=>{ const i = idadeEm(t.nascimento);
-    return `<div class="item tn ${t.ativo?'':'inat'}" data-tn="${t.id}"><div class="t"><b>${esc(t.nome)}</b> ${i!=null?`<span class="tag">${i} anos</span>`:'<span class="tag falta">sem nascimento</span>'}${t.ativo?'':' <span class="tag">não participa mais</span>'}
+    const fx = faixaDe(t.nascimento), selo = fx==='ultimo' ? ` <span class="tag ultimo">⚠️ Último ano em ${anoTurma}</span>` : fx==='passou' ? ` <span class="tag fora">Já passou da idade em ${anoTurma}</span>` : fx==='cedo' ? ` <span class="tag novo">Entra em ${+String(t.nascimento).slice(0,4)+12}</span>` : '';
+    return `<div class="item tn ${t.ativo?'':'inat'} ${fx==='ultimo'?'ult':''}" data-tn="${t.id}"><div class="t"><b>${esc(t.nome)}</b> ${i!=null?`<span class="tag">${i} anos</span>`:'<span class="tag falta">sem nascimento</span>'}${t.ativo?selo:' <span class="tag">não participa mais</span>'}
       ${t.nascimento?`<div>🎂 ${dataBR(t.nascimento)}</div>`:''}${t.pais?`<div>👨‍👩‍👧 ${esc(t.pais)}</div>`:''}${t.contatos?`<div>📞 ${contatosHtml(t.contatos)}</div>`:'<div class="faltatxt">sem contato</div>'}${t.obs?`<div>📝 ${esc(t.obs)}</div>`:''}</div></div>`; }).join('')
     || `<p class="vazio">${T.length ? 'Ninguém encontrado.' : 'Nenhum teen cadastrado ainda. Toque em “+ Cadastrar teen”.'}</p>`;
 }
