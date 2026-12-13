@@ -92,6 +92,7 @@ label.lb{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 .leitab td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 .leitab td.r{text-align:right;white-space:nowrap;color:var(--muted)}
 .mus{display:grid;grid-template-columns:118px 1fr 64px 28px;gap:6px;align-items:center;margin-top:6px}
+.mus .mcri{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--muted);margin:-2px 0 2px}.mus .mcri input{width:auto;padding:0}
 .mus select,.mus input{width:100%;min-width:0;padding:9px 8px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:#fff}
 @media(max-width:480px){.mus{grid-template-columns:1fr 64px 28px}.mus select{grid-column:1/-1}}
 .bloco{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px;background:#fbfcfd}
@@ -880,7 +881,8 @@ function secMinisterio(mid){
           <select data-mmom="${i}" aria-label="Momento">${MOMENTOS.filter(([k])=>k!=='ceia'||tipoDe(dataAberta)==='ceia'||mu.momento==='ceia').map(([k,t])=>`<option value="${k}" ${mu.momento===k?'selected':''}>${t}</option>`).join('')}</select>
           <input data-mtit="${i}" value="${esc(mu.titulo)}" placeholder="Nome da música" aria-label="Nome da música">
           <input data-mtom="${i}" value="${esc(mu.tom)}" placeholder="Tom" aria-label="Tom">
-          <button type="button" class="link red" data-mdel="${i}" aria-label="Tirar música">✕</button></div>`).join('')}
+          <button type="button" class="link red" data-mdel="${i}" aria-label="Tirar música">✕</button>
+          <label class="mcri"><input type="checkbox" data-mcri="${i}" ${mu.criancas?'checked':''}> 👧 Aviso para as crianças durante esta música</label></div>`).join('')}
         <div class="row" style="margin-top:8px"><button type="button" class="btn" data-madd>+ Música</button></div></div>`;
     }
     corpo += `<label class="lb" for="obs_${mid}">Observação para a pastora (opcional)</label><textarea class="field" id="obs_${mid}" data-obs="${mid}" placeholder="Ex.: Gisele confirma até sexta">${esc(r.obs||'')}</textarea>
@@ -907,7 +909,8 @@ function louvorConvidados(r, m){
       <select data-mmom="${i}" aria-label="Momento">${MOMENTOS.filter(([k])=>k!=='ceia'||tipoDe(dataAberta)==='ceia'||mu.momento==='ceia').map(([k,t])=>`<option value="${k}" ${mu.momento===k?'selected':''}>${t}</option>`).join('')}</select>
       <input data-mtit="${i}" value="${esc(mu.titulo)}" placeholder="Nome da música" aria-label="Nome da música">
       <input data-mtom="${i}" value="${esc(mu.tom)}" placeholder="Tom" aria-label="Tom">
-      <button type="button" class="link red" data-mdel="${i}" aria-label="Tirar música">✕</button></div>`).join('')}
+      <button type="button" class="link red" data-mdel="${i}" aria-label="Tirar música">✕</button>
+      <label class="mcri"><input type="checkbox" data-mcri="${i}" ${mu.criancas?'checked':''}> 👧 Aviso para as crianças durante esta música</label></div>`).join('')}
     <div class="row" style="margin-top:8px"><button type="button" class="btn" data-madd>+ Música</button></div></div>`;
   h += `<label class="lb" for="obs_louvor">Observação para a pastora (opcional)</label><textarea class="field" id="obs_louvor" data-obs="louvor">${esc(r.obs||'')}</textarea>
     <button type="button" class="go" data-salvar="louvor">Salvar ${esc(m.nome)}</button>`;
@@ -1045,6 +1048,7 @@ function lerSecao(mid){
   el.querySelectorAll('[data-mtit]').forEach(i=>{ r.musicas[+i.dataset.mtit].titulo = limpa(i.value); });
   el.querySelectorAll('[data-mtom]').forEach(i=>{ r.musicas[+i.dataset.mtom].tom = limpa(i.value); });
   el.querySelectorAll('[data-mmom]').forEach(i=>{ r.musicas[+i.dataset.mmom].momento = i.value; });
+  el.querySelectorAll('[data-mcri]').forEach(i=>{ const m = r.musicas[+i.dataset.mcri]; if(i.checked) m.criancas = true; else delete m.criancas; });
   const o = el.querySelector('[data-obs]'); if(o) r.obs = o.value.trim();
   if(mid==='louvor' && r.convidados?.ativo){
     const g = el.querySelector('[data-cvgrupo]'); if(g) r.convidados.grupo = limpa(g.value);
@@ -1100,7 +1104,10 @@ function folhaHtml(data){
   const p = rasc.programa, ceia = tipoDe(data)==='ceia';
   const L = rasc.louvor || dadosVazios('louvor'), H = rasc.hospitalidade || dadosVazios('hospitalidade'), S = rasc.som || dadosVazios('som'), T = rasc.transmissao || dadosVazios('transmissao');
   const nomes = (d, fid) => ((d.funcoes||{})[fid]?.pessoas||[]).join(' / ');
-  let n = 0; const musicas = mom => (L.musicas||[]).filter(m=>m.momento===mom && m.titulo).map(m=>`<div class="ml"><span class="k">${++n}</span><span>${esc(m.titulo)}${m.tom?` (${esc(m.tom)})`:''}</span></div>`).join('');
+  // música marcada com "aviso para as crianças": o aviso sai logo abaixo dela (e não mais no momento da oferta)
+  const crianNaMusica = (L.musicas||[]).some(m=>m.criancas && m.titulo);
+  const crianHtml = `<div class="crian"><b>AVISO PARA CRIANÇAS</b><span>${TXT_CRIANCAS}</span></div>`;
+  let n = 0; const musicas = mom => (L.musicas||[]).filter(m=>m.momento===mom && m.titulo).map(m=>`<div class="ml"><span class="k">${++n}</span><span>${esc(m.titulo)}${m.tom?` (${esc(m.tom)})`:''}</span></div>${m.criancas?crianHtml.replace('AVISO PARA CRIANÇAS','AVISO PARA CRIANÇAS <small style="font-weight:600">(durante esta música)</small>'):''}`).join('');
   const nota = b => b.notas ? `<div></div><div></div><div class="nota">${esc(b.notas)}</div>` : '';
   // equipe sem horário (Hospitalidade, Portão, Kids) antes da Abertura
   // funções "Kids 1 - Responsável" / "Kids 1 - Apoio" viram uma linha só: Kids 1 → Resp.: X · Apoio: Y
@@ -1118,7 +1125,7 @@ function folhaHtml(data){
     if(b.tipo==='louvor'){ resp = L.responsavel; const m = musicas('louvor'), m2 = bL2 ? '' : musicas('louvor2'); if(m || m2) extra = `<div class="sub">${m?`<div class="mlab" style="margin-left:46px">Músicas</div>${m}`:''}${m2?`<div class="mlab" style="margin-left:46px">2º momento</div>${m2}`:''}</div>`; }
     if(b===bL2){ const m = musicas('louvor2'); if(m) extra = `<div class="sub"><div class="mlab" style="margin-left:46px">Músicas</div>${m}</div>`; }
     if(b.tipo==='ceia'){ const m = musicas('ceia'); if(m) extra = `<div class="sub"><div class="mlab" style="margin-left:46px">Música</div>${m}</div>`; }
-    if(b.tipo==='oferta'){ const m1 = musicas('oferta'), m2 = musicas('pos'); extra = `<div class="sub">${m1?`<div class="mlab" style="margin-left:46px">Música</div>${m1}`:''}<div class="crian"><b>AVISO PARA CRIANÇAS</b><span>${TXT_CRIANCAS}</span></div>${m2}</div>`; }
+    if(b.tipo==='oferta'){ const m1 = musicas('oferta'), m2 = musicas('pos'); extra = `<div class="sub">${m1?`<div class="mlab" style="margin-left:46px">Música</div>${m1}`:''}${crianNaMusica?'':crianHtml}${m2}</div>`; }
     const avs = b.tipo==='avisos' ? linhasAvisos(b, data) : [];
     if(avs.length) extra = `<div class="sub" style="margin-top:6px">${avs.map((t,i)=>`<div class="ml aviso"><span class="k">${i+1}</span><span>${esc(t)}</span></div>`).join('')}</div>`;
     // sem o momento "Oferta" ativo, as músicas da oferta e de depois da oferta saem junto de Avisos / Oferta
