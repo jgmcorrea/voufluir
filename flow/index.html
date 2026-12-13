@@ -425,6 +425,7 @@ const MOMENTOS = [['louvor','Louvor (início)'],['louvor2','Louvor (2º momento)
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const DIAS = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
 const TXT_CRIANCAS = 'Ver sequência das artes, Oferta e Crianças, na ficha da projeção.';
+const TXT_CRIANCAS_SO = 'Ver a arte das Crianças na ficha da projeção.';   // aviso das crianças fora da oferta (marcado numa música)
 const HABS = [['bateria','Bateria'],['cajon','Cajon'],['violao','Violão'],['baixo','Baixo'],['baixolao','Baixolão'],['guitarra','Guitarra'],['teclado','Teclado'],['voz','Canta (voz)']];
 const habsFn = fn => [].concat(fn?.hab || []);   // uma função pode aceitar mais de uma habilidade (ex.: Bateria ou Cajon)
 const tocaFn = (fn, hs) => habsFn(fn).some(h=>hs.includes(h));
@@ -1107,7 +1108,7 @@ function folhaHtml(data){
   // música marcada com "aviso para as crianças": o aviso sai logo abaixo dela (e não mais no momento da oferta)
   const crianNaMusica = (L.musicas||[]).some(m=>m.criancas && m.titulo);
   const crianHtml = `<div class="crian"><b>AVISO PARA CRIANÇAS</b><span>${TXT_CRIANCAS}</span></div>`;
-  let n = 0; const musicas = mom => (L.musicas||[]).filter(m=>m.momento===mom && m.titulo).map(m=>`<div class="ml"><span class="k">${++n}</span><span>${esc(m.titulo)}${m.tom?` (${esc(m.tom)})`:''}</span></div>${m.criancas?crianHtml.replace('AVISO PARA CRIANÇAS','AVISO PARA CRIANÇAS <small style="font-weight:600">(durante esta música)</small>'):''}`).join('');
+  let n = 0; const musicas = mom => (L.musicas||[]).filter(m=>m.momento===mom && m.titulo).map(m=>`<div class="ml"><span class="k">${++n}</span><span>${esc(m.titulo)}${m.tom?` (${esc(m.tom)})`:''}</span></div>${m.criancas?`<div class="crian"><b>AVISO PARA CRIANÇAS <small style="font-weight:600">(durante esta música)</small></b><span>${TXT_CRIANCAS_SO}</span></div>`:''}`).join('');
   const nota = b => b.notas ? `<div></div><div></div><div class="nota">${esc(b.notas)}</div>` : '';
   // equipe sem horário (Hospitalidade, Portão, Kids) antes da Abertura
   // funções "Kids 1 - Responsável" / "Kids 1 - Apoio" viram uma linha só: Kids 1 → Resp.: X · Apoio: Y
